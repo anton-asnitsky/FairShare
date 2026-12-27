@@ -154,6 +154,9 @@ Tests for later features (amended clauses in answers, closing a case with three 
 
 - [ ] How accurate is the larger model when no rule fits, and is its free-tier limit enough? The proposal asks for an answer by 5 January.
 - [ ] Is there one committee head only, or can several admins approve? Telegram approvals work for one fixed ID, while the committee page allows any admin.
+- [ ] Which replies may go out without approval? "Approves before anything is sent" conflicts with automatic replies such as the follow-up question, the duplicate notice and the safety message. Suggestion: allow fixed replies only.
+- [ ] What do residents receive after a decision in the first release? Drafted notices only arrive on 20 January.
+- [ ] How is one leak reported from two apartments recognised as one case, when the place includes the apartment number?
 - [ ] What happens to a leftover agora when a price does not divide evenly: which apartment carries it?
 - [ ] Does the committee head approve a decision and the price in one step or two?
 - [ ] Who receives the emergency alert if the committee head does not respond?
