@@ -1,0 +1,403 @@
+{
+  "stage": "domain-design",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "FR2.1",
+    "FR2.2",
+    "FR2.3",
+    "FR2.4",
+    "FR2.5",
+    "FR3.1",
+    "FR3.2",
+    "FR3.3",
+    "FR3.4",
+    "FR3.5",
+    "FR4.1",
+    "FR4.2",
+    "FR4.3",
+    "FR4.4",
+    "FR4.5",
+    "FR4.6",
+    "FR4.7",
+    "FR4.8",
+    "FR5.1",
+    "FR5.2",
+    "FR5.3",
+    "FR5.4",
+    "FR5.5",
+    "FR5.6",
+    "FR6.1",
+    "FR6.2",
+    "FR6.3",
+    "FR6.4",
+    "FR6.5",
+    "FR6.6",
+    "FR6.7",
+    "FR7.1",
+    "FR7.2",
+    "FR7.3",
+    "FR7.4",
+    "FR7.5",
+    "FR7.6",
+    "FR8.1",
+    "FR8.2",
+    "FR8.3",
+    "FR8.4",
+    "FR8.5",
+    "FR8.6",
+    "FR8.7",
+    "FR8.8",
+    "FR8.9",
+    "FR8.10",
+    "FR8.11",
+    "FR8.12",
+    "FR8.13",
+    "FR9.1",
+    "FR9.2",
+    "FR9.3",
+    "FR9.4",
+    "FR9.5",
+    "FR9.6",
+    "FR9.7",
+    "FR10.1",
+    "FR10.2",
+    "FR10.3",
+    "FR10.4",
+    "FR10.5"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "Apartment"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "Clause"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "Document"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "Document"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "Rule"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "BuildingRecords"
+    },
+    {
+      "id": "FR2.3",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR2.4",
+      "status": "OK",
+      "target": "Rule"
+    },
+    {
+      "id": "FR2.5",
+      "status": "OK",
+      "target": "BuildingRecords"
+    },
+    {
+      "id": "FR3.1",
+      "status": "OK",
+      "target": "Identity"
+    },
+    {
+      "id": "FR3.2",
+      "status": "OK",
+      "target": "SignInCode"
+    },
+    {
+      "id": "FR3.3",
+      "status": "OK",
+      "target": "Identity"
+    },
+    {
+      "id": "FR3.4",
+      "status": "OK",
+      "target": "ConversationRouter"
+    },
+    {
+      "id": "FR3.5",
+      "status": "OK",
+      "target": "Identity"
+    },
+    {
+      "id": "FR4.1",
+      "status": "OK",
+      "target": "AiAssistant"
+    },
+    {
+      "id": "FR4.2",
+      "status": "OK",
+      "target": "ConversationRouter"
+    },
+    {
+      "id": "FR4.3",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR4.4",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR4.5",
+      "status": "OK",
+      "target": "ConversationRouter"
+    },
+    {
+      "id": "FR4.6",
+      "status": "OK",
+      "target": "Outbox"
+    },
+    {
+      "id": "FR4.7",
+      "status": "OK",
+      "target": "AiAssistant"
+    },
+    {
+      "id": "FR4.8",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR5.1",
+      "status": "OK",
+      "target": "MessageFlows"
+    },
+    {
+      "id": "FR5.2",
+      "status": "OK",
+      "target": "MessageFlows"
+    },
+    {
+      "id": "FR5.3",
+      "status": "OK",
+      "target": "MessageFlows"
+    },
+    {
+      "id": "FR5.4",
+      "status": "OK",
+      "target": "MessageFlows"
+    },
+    {
+      "id": "FR5.5",
+      "status": "OK",
+      "target": "MessageFlows"
+    },
+    {
+      "id": "FR5.6",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR6.1",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR6.2",
+      "status": "OK",
+      "target": "Proposal"
+    },
+    {
+      "id": "FR6.3",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR6.4",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR6.5",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR6.6",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR6.7",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR7.1",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR7.2",
+      "status": "OK",
+      "target": "AiAssistant"
+    },
+    {
+      "id": "FR7.3",
+      "status": "OK",
+      "target": "BuildingRecords"
+    },
+    {
+      "id": "FR7.4",
+      "status": "OK",
+      "target": "Proposal"
+    },
+    {
+      "id": "FR7.5",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR7.6",
+      "status": "OK",
+      "target": "Proposal"
+    },
+    {
+      "id": "FR8.1",
+      "status": "OK",
+      "target": "Proposal"
+    },
+    {
+      "id": "FR8.2",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR8.3",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR8.4",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR8.5",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR8.6",
+      "status": "OK",
+      "target": "Identity"
+    },
+    {
+      "id": "FR8.7",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR8.8",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR8.9",
+      "status": "OK",
+      "target": "Outbox"
+    },
+    {
+      "id": "FR8.10",
+      "status": "OK",
+      "target": "ConversationRouter"
+    },
+    {
+      "id": "FR8.11",
+      "status": "OK",
+      "target": "ConversationRouter"
+    },
+    {
+      "id": "FR8.12",
+      "status": "OK",
+      "target": "Case"
+    },
+    {
+      "id": "FR8.13",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR9.1",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR9.2",
+      "status": "OK",
+      "target": "CostSplitter"
+    },
+    {
+      "id": "FR9.3",
+      "status": "OK",
+      "target": "CostSplitter"
+    },
+    {
+      "id": "FR9.4",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR9.5",
+      "status": "OK",
+      "target": "Split"
+    },
+    {
+      "id": "FR9.6",
+      "status": "OK",
+      "target": "CaseManager"
+    },
+    {
+      "id": "FR9.7",
+      "status": "OK",
+      "target": "AiAssistant"
+    },
+    {
+      "id": "FR10.1",
+      "status": "OK",
+      "target": "Outbox"
+    },
+    {
+      "id": "FR10.2",
+      "status": "OK",
+      "target": "Outbox"
+    },
+    {
+      "id": "FR10.3",
+      "status": "OK",
+      "target": "Outbox"
+    },
+    {
+      "id": "FR10.4",
+      "status": "OK",
+      "target": "Outbox"
+    },
+    {
+      "id": "FR10.5",
+      "status": "OK",
+      "target": "Outbox"
+    }
+  ]
+}
