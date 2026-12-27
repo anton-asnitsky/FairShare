@@ -1,6 +1,3 @@
-# AI-DLC audit logs: internal IDs and chat text, kept local because this repo is public
-aidlc/spaces/*/intents/*/audit/
-
 # Secrets and local settings (keys for Telegram, Gemini and Gmail never go in git)
 .env
 .env.*
