@@ -1,0 +1,41 @@
+# Tests only. Nothing here has a volume, an open port or a real secret.
+name: fairshare-u1-test
+
+services:
+  fast:
+    build:
+      context: .
+      target: test
+    image: fairshare-test:local
+    environment: &environment
+      COVERAGE_FILE: /tmp/coverage
+
+  full:
+    build:
+      context: .
+      target: test
+    image: fairshare-test:local
+    environment:
+      <<: *environment
+      TEST_NOCODB_URL: http://nocodb:8080
+      TEST_NOCODB_EMAIL: tester@fairshare.example
+      TEST_NOCODB_PASSWORD: Throwaway-Test-1
+    depends_on:
+      nocodb:
+        condition: service_healthy
+
+  nocodb:
+    image: nocodb/nocodb:2026.12.0
+    environment:
+      NC_ADMIN_EMAIL: tester@fairshare.example
+      NC_ADMIN_PASSWORD: Throwaway-Test-1
+      NC_AUTH_JWT_SECRET: throwaway-test-secret
+      NC_DISABLE_TELE: "true"
+      NC_INVITE_ONLY_SIGNUP: "true"
+    tmpfs:
+      - /usr/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/v1/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 60

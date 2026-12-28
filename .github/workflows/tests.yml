@@ -1,0 +1,59 @@
+# Runs for every pull request, before a merge (NFR17). It needs no secret and no real account.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  service:
+    name: Service, with a real NocoDB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Code style
+        run: docker compose -f compose.test.yaml run --rm --build fast ruff check fairshare tests/u1
+      - name: All tests and the coverage floor
+        run: docker compose -f compose.test.yaml run --rm --build full pytest tests/u1 --cov=fairshare
+
+  flows:
+    name: n8n flows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The finished files are up to date
+        run: node flows/build.mjs --check
+      - name: Flow tests
+        run: node --test "flows/tests/u1/*.test.mjs"
+
+  secrets:
+    name: No secret and no private data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Files and history
+        run: node scripts/check-leaks.mjs --history

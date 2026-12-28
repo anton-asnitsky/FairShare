@@ -1,0 +1,689 @@
+"""Records and fixed lists, as decided in entities.md.
+
+Field names are the column names of the design, so they are camelCase. A record checks itself
+when it is made: a wrong value can neither be saved nor read back unnoticed.
+"""
+
+import dataclasses
+import re
+from dataclasses import MISSING, dataclass, field
+from datetime import UTC, date, datetime
+from enum import Enum, StrEnum
+from functools import cache
+from typing import Any, dataclass_transform
+
+SCHEMA_VERSION = 1
+MAX_PRICE = 999_999_999  # agorot
+
+
+class InvalidRecord(ValueError):
+    """A record breaks a rule of entities.md. The message never holds the value."""
+
+
+# --- Fixed lists ---------------------------------------------------------------------------------
+
+
+class Place(StrEnum):
+    ROOF = "roof"
+    LOBBY = "lobby"
+    STAIRWELL = "stairwell"
+    LIFT = "lift"
+    PARKING = "parking"
+    GARDEN = "garden"
+    OUTSIDE_WALLS = "outsideWalls"
+    MAIN_PIPES = "mainPipes"
+    INSIDE_APARTMENT = "insideApartment"
+    UNKNOWN = "unknown"
+
+
+class Fault(StrEnum):
+    LEAK = "leak"
+    BURST_PIPE = "burstPipe"
+    BLOCKED_DRAIN = "blockedDrain"
+    BROKEN_LIGHT = "brokenLight"
+    BROKEN_DOOR_OR_GATE = "brokenDoorOrGate"
+    WALL_CRACK = "wallCrack"
+    ROUTINE_LIFT_FAULT = "routineLiftFault"
+    LIFT_REPAIR_OUTSIDE_CONTRACT = "liftRepairOutsideContract"
+    PESTS = "pests"
+    NOISE = "noise"
+    UNKNOWN = "unknown"
+
+
+class Urgency(StrEnum):
+    NORMAL = "normal"
+    URGENT = "urgent"
+    UNKNOWN = "unknown"
+
+
+class Payer(StrEnum):
+    SHARED = "shared"
+    PRIVATE_OWNER = "privateOwner"
+    COVERED = "covered"
+    UNCLEAR = "unclear"  # proposals only
+
+
+class RuleStatus(StrEnum):
+    DRAFT = "draft"
+    ACTIVE = "active"
+    NEEDS_REVIEW = "needsReview"
+    SUPERSEDED = "superseded"
+
+
+class ReadingResult(StrEnum):
+    PENDING = "pending"
+    PLACE_MISSING = "placeMissing"
+    READ = "read"
+    NOT_A_FAULT = "notAFault"
+    UNAVAILABLE = "unavailable"
+
+
+class AnswerMeaning(StrEnum):
+    COMPLETES = "completes"
+    NEW_REPORT = "newReport"
+    NO_HELP = "noHelp"
+    UNAVAILABLE = "unavailable"
+
+
+class CaseState(StrEnum):
+    WAITING_FOR_DECISION = "waitingForDecision"
+    WAITING_FOR_PRICE = "waitingForPrice"
+    DECIDED = "decided"
+    CLOSED = "closed"
+    REJECTED = "rejected"
+    JOINED = "joined"
+
+
+class ProposalStatus(StrEnum):
+    CURRENT = "current"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    REPLACED = "replaced"
+
+
+class ProposalSource(StrEnum):
+    RULE = "rule"
+    AI_SUGGESTION = "aiSuggestion"
+    NONE = "none"
+
+
+class UnclearReason(StrEnum):
+    NO_RULE = "noRule"
+    CONFLICTING_RULES = "conflictingRules"
+    PLACE_OR_FAULT_UNKNOWN = "placeOrFaultUnknown"
+    NOT_A_FAULT = "notAFault"
+    MODEL_UNAVAILABLE = "modelUnavailable"
+
+
+class SplitStatus(StrEnum):
+    SHOWN = "shown"
+    REPLACED = "replaced"
+    CANCELLED = "cancelled"
+    CONFIRMING = "confirming"
+    CONFIRMED = "confirmed"
+
+
+class EventAction(StrEnum):
+    REPORTED = "reported"
+    PROPOSED = "proposed"
+    CORRECTED = "corrected"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    PRICED = "priced"
+    PRICE_CANCELLED = "priceCancelled"
+    CONFIRMED = "confirmed"
+    CLOSED = "closed"
+    JOINED = "joined"
+
+
+class ActorRole(StrEnum):
+    RESIDENT = "resident"
+    COMMITTEE_HEAD = "committeeHead"
+    SYSTEM = "system"
+
+
+class AwaitedKind(StrEnum):
+    PLACE = "place"
+    PRICE = "price"
+
+
+class Meaning(StrEnum):
+    REPORT = "report"
+    PLACE_ANSWER = "placeAnswer"
+    PRICE = "price"
+    BUTTON = "button"
+    NOT_LINKED = "notLinked"
+
+
+class HandledStatus(StrEnum):
+    OPEN = "open"
+    FINISHED = "finished"
+
+
+class HandledResult(StrEnum):
+    DONE = "done"
+    REFUSED = "refused"
+    NOT_SAVED = "notSaved"
+
+
+class ButtonAction(StrEnum):
+    APPROVE = "approve"
+    REJECT = "reject"
+    PRICE = "price"
+    CANCEL_PRICE = "cancelprice"
+    CONFIRM = "confirm"
+    CHANGE = "change"
+    CANCEL_SPLIT = "cancelsplit"
+    CLOSE = "close"
+
+
+class MessageKind(StrEnum):
+    ASK_PLACE = "askPlace"
+    NOT_REGISTERED = "notRegistered"
+    DECISION = "decision"
+    PROPOSAL = "proposal"
+    ASK_PRICE = "askPrice"
+    PRICE_REFUSED = "priceRefused"
+    SHOW_SHARES = "showShares"
+    WAITING_FOR_PRICE = "waitingForPrice"
+    CASE_DECIDED = "caseDecided"
+    CASE_REJECTED = "caseRejected"
+    CASE_CLOSED = "caseClosed"
+    BUTTON_REFUSED = "buttonRefused"
+    DELIVERY_PROBLEM = "deliveryProblem"
+    CHARGE_PROBLEM = "chargeProblem"
+
+
+class Audience(StrEnum):
+    RESIDENT = "resident"
+    COMMITTEE_HEAD = "committeeHead"
+
+
+class DeliveryStatus(StrEnum):
+    WAITING = "waiting"
+    HANDED_OVER = "handedOver"
+    DELIVERED = "delivered"
+    FAILED = "failed"
+
+
+class CodeStatus(StrEnum):
+    VALID = "valid"
+    USED = "used"
+    CANCELLED = "cancelled"
+    BLOCKED = "blocked"
+
+
+# --- Columns -------------------------------------------------------------------------------------
+
+
+class StoreName(Enum):
+    TABLES = "tables"  # NocoDB
+    PRIVATE = "private"  # SQLite on this PC
+
+
+class Kind(Enum):
+    TEXT = "text"
+    LONG_TEXT = "long text"
+    INTEGER = "integer"
+    BOOLEAN = "boolean"
+    DATE = "date"
+    TIME = "time"
+    LIST = "list"
+
+
+@dataclass(frozen=True)
+class Column:
+    kind: Kind
+    required: bool = True
+    allowed: tuple[str, ...] = ()
+    min: int | None = None
+    max: int | None = None
+
+
+@dataclass(frozen=True)
+class Table:
+    name: str
+    store: StoreName
+    key: tuple[str, ...]
+    unique: tuple[str, ...]
+    columns: dict[str, Column]
+
+
+def _col(kind: Kind, optional: bool, default: Any = MISSING, **limits: Any) -> Any:
+    column = Column(kind, required=not optional, **limits)
+    if optional:
+        default = None
+    if isinstance(default, tuple):
+        return field(default_factory=lambda: default, metadata={"column": column})
+    return field(default=default, metadata={"column": column})
+
+
+def a_text(optional: bool = False) -> Any:
+    return _col(Kind.TEXT, optional)
+
+
+def a_long_text(optional: bool = False) -> Any:
+    return _col(Kind.LONG_TEXT, optional)
+
+
+def a_number(optional: bool = False, default: Any = MISSING, min: int | None = None, max: int | None = None) -> Any:
+    return _col(Kind.INTEGER, optional, default, min=min, max=max)
+
+
+def a_flag() -> Any:
+    return _col(Kind.BOOLEAN, False)
+
+
+def a_day(optional: bool = False) -> Any:
+    return _col(Kind.DATE, optional)
+
+
+def a_moment(optional: bool = False) -> Any:
+    return _col(Kind.TIME, optional)
+
+
+def a_list(optional: bool = False, default: Any = MISSING) -> Any:
+    return _col(Kind.LIST, optional, default)
+
+
+def a_choice(allowed: Any, optional: bool = False, default: Any = MISSING) -> Any:
+    return _col(Kind.TEXT, optional, default, allowed=tuple(str(value) for value in allowed))
+
+
+@dataclass_transform(
+    kw_only_default=True,
+    frozen_default=True,
+    field_specifiers=(a_text, a_long_text, a_number, a_flag, a_day, a_moment, a_list, a_choice),
+)
+def entity(store: StoreName, key: tuple[str, ...], unique: tuple[str, ...] = ()) -> Any:
+    def make(cls: type) -> type:
+        made = dataclass(frozen=True, kw_only=True)(cls)
+        columns = {f.name: f.metadata["column"] for f in dataclasses.fields(made)}
+        made.table = Table(cls.__name__, store, key, unique, columns)
+        return made
+
+    return make
+
+
+class Record:
+    """Checks the columns, then the rules between columns."""
+
+    table: Table
+
+    def __post_init__(self) -> None:
+        for name, column in self.table.columns.items():
+            value = getattr(self, name)
+            if value is None:
+                self.need(not column.required, f"{name} is missing")
+                continue
+            self.need(_fits(column, value), f"{name} has a value that is not allowed")
+            if column.kind is Kind.TIME:
+                object.__setattr__(self, name, value.astimezone(UTC))
+            elif column.kind is Kind.LIST:
+                object.__setattr__(self, name, _frozen(value))
+        self.check()
+
+    def check(self) -> None:
+        """Rules between columns; most entities have none."""
+
+    def need(self, holds: bool, problem: str) -> None:
+        if not holds:
+            raise InvalidRecord(f"{type(self).__name__}: {problem}")
+
+    def need_with(self, name: str, wanted: bool) -> None:
+        """The column is filled exactly when it is wanted."""
+        self.need((getattr(self, name) is not None) == wanted, f"{name} is missing or not expected")
+
+
+def _fits(column: Column, value: Any) -> bool:
+    match column.kind:
+        case Kind.TEXT | Kind.LONG_TEXT:
+            return isinstance(value, str) and (not column.allowed or value in column.allowed)
+        case Kind.INTEGER:  # a bool is not a number here
+            low = column.min is None or (type(value) is int and value >= column.min)
+            high = column.max is None or (type(value) is int and value <= column.max)
+            return type(value) is int and low and high
+        case Kind.BOOLEAN:
+            return type(value) is bool
+        case Kind.DATE:
+            return type(value) is date
+        case Kind.TIME:
+            return isinstance(value, datetime) and value.tzinfo is not None
+        case Kind.LIST:
+            return isinstance(value, tuple | list)
+    return False
+
+
+def _frozen(value: Any) -> Any:
+    return tuple(_frozen(entry) for entry in value) if isinstance(value, tuple | list) else value
+
+
+def _is_apartment(value: Any) -> bool:
+    return type(value) is int and 1 <= value <= 10
+
+
+TABLES, PRIVATE = StoreName.TABLES, StoreName.PRIVATE
+
+
+# --- Building, documents, rules (BuildingRecords) ------------------------------------------------
+
+
+@entity(TABLES, key=("apartmentNumber",))
+class Apartment(Record):
+    apartmentNumber: int = a_number(min=1, max=10)
+    floorArea: int = a_number(min=1)
+    isGroundFloor: bool = a_flag()
+
+
+@entity(TABLES, key=("documentId", "version"))
+class Document(Record):
+    documentId: str = a_text()
+    version: int = a_number(min=1)
+    title: str = a_text()
+    validUntil: date | None = a_day(optional=True)
+    isLatest: bool = a_flag()
+
+
+@entity(TABLES, key=("clauseId",))
+class Clause(Record):
+    clauseId: str = a_text()
+    documentId: str = a_text()
+    documentVersion: int = a_number(min=1)
+    clauseNumber: str = a_text()
+    text: str = a_long_text()
+
+    def check(self) -> None:
+        expected = f"{self.documentId}:{self.documentVersion}:{self.clauseNumber}"
+        self.need(self.clauseId == expected, "clauseId is not the key of this clause")
+
+
+@entity(TABLES, key=("ruleId", "version"))
+class Rule(Record):
+    ruleId: str = a_text()
+    version: int = a_number(min=1)
+    place: str = a_choice([p for p in Place if p is not Place.UNKNOWN])
+    fault: str = a_choice([f for f in Fault if f is not Fault.UNKNOWN])
+    payer: str = a_choice([Payer.SHARED, Payer.PRIVATE_OWNER, Payer.COVERED])
+    reason: str = a_long_text()
+    clauseId: str = a_text()
+    exemptApartments: tuple[int, ...] = a_list(default=())
+    exemptionReason: str | None = a_long_text(optional=True)
+    status: str = a_choice(RuleStatus)
+
+    def check(self) -> None:
+        exempt = self.exemptApartments
+        self.need(all(map(_is_apartment, exempt)), "exemptApartments has a wrong apartment")
+        self.need(len(set(exempt)) == len(exempt) < 10, "exemptApartments repeats or names all apartments")
+        self.need(not exempt or self.payer == Payer.SHARED, "only a shared rule can exempt apartments")
+        self.need(not exempt or bool(self.exemptionReason), "exemptionReason is missing")
+
+
+# --- People (Identity) ---------------------------------------------------------------------------
+
+
+@entity(TABLES, key=("residentId",))
+class Resident(Record):
+    residentId: str = a_text()
+    name: str = a_text()
+    apartmentNumber: int = a_number(min=1, max=10)
+    emailFingerprint: str | None = a_text(optional=True)  # U2
+
+
+@entity(PRIVATE, key=("telegramAccount",))
+class TelegramLink(Record):
+    telegramAccount: str = a_text()
+    residentId: str = a_text()
+    linkedAt: datetime = a_moment()
+
+
+@entity(PRIVATE, key=("codeId",))
+class SignInCode(Record):  # filled by U2
+    codeId: str = a_text()
+    telegramAccount: str = a_text()
+    residentId: str = a_text()
+    codeFingerprint: str = a_text()
+    attempts: int = a_number(default=0, min=0, max=3)
+    issuedAt: datetime = a_moment()
+    status: str = a_choice(CodeStatus)
+
+
+# --- Conversation (ConversationRouter) -----------------------------------------------------------
+
+
+@entity(PRIVATE, key=("telegramAccount", "kind"))
+class AwaitedInput(Record):
+    telegramAccount: str = a_text()
+    kind: str = a_choice(AwaitedKind)
+    caseId: int | None = a_number(optional=True, min=1)
+    reportId: str | None = a_text(optional=True)
+    askedAt: datetime = a_moment()
+    expiresAt: datetime = a_moment()
+
+    def check(self) -> None:
+        self.need_with("caseId", self.kind == AwaitedKind.PRICE)
+        self.need_with("reportId", self.kind == AwaitedKind.PLACE)
+
+
+@entity(PRIVATE, key=("messageKey",))
+class HandledMessage(Record):
+    messageKey: str = a_text()
+    meaning: str = a_choice(Meaning)
+    reportId: str | None = a_text(optional=True)
+    caseId: int | None = a_number(optional=True, min=1)
+    action: str | None = a_choice(ButtonAction, optional=True)  # added by the code plan
+    targetNumber: int | None = a_number(optional=True, min=1)  # added by the code plan
+    receivedAt: datetime = a_moment()
+    status: str = a_choice(HandledStatus, default=HandledStatus.OPEN)
+    result: str | None = a_choice(HandledResult, optional=True)
+    handledAt: datetime | None = a_moment(optional=True)
+
+    def check(self) -> None:
+        self.need_with("reportId", self.meaning in (Meaning.REPORT, Meaning.PLACE_ANSWER))
+        self.need_with("caseId", self.meaning in (Meaning.PRICE, Meaning.BUTTON))
+        self.need_with("action", self.meaning == Meaning.BUTTON)
+        with_target = self.meaning == Meaning.BUTTON and self.action != ButtonAction.CLOSE
+        self.need_with("targetNumber", with_target)
+        self.need_with("result", self.status == HandledStatus.FINISHED)
+        self.need_with("handledAt", self.status == HandledStatus.FINISHED)
+
+
+# --- Cases and money (CaseManager) ---------------------------------------------------------------
+
+
+def _check_place(record: Any) -> None:
+    record.need_with("placeApartment", record.place == Place.INSIDE_APARTMENT)
+
+
+@entity(TABLES, key=("reportId",), unique=("messageKey", "answerMessageKey"))
+class Report(Record):
+    reportId: str = a_text()
+    messageKey: str = a_text()
+    residentId: str = a_text()
+    caseId: int | None = a_number(optional=True, min=1)
+    text: str = a_long_text()
+    place: str = a_choice(Place, default=Place.UNKNOWN)
+    placeApartment: int | None = a_number(optional=True, min=1, max=10)
+    fault: str = a_choice(Fault, default=Fault.UNKNOWN)
+    urgency: str = a_choice(Urgency, default=Urgency.UNKNOWN)
+    receivedAt: datetime = a_moment()
+    readingResult: str = a_choice(ReadingResult, default=ReadingResult.PENDING)
+    placeAnswer: str | None = a_long_text(optional=True)
+    answerMessageKey: str | None = a_text(optional=True)
+    answerReceivedAt: datetime | None = a_moment(optional=True)
+    answerMeaning: str | None = a_choice(AnswerMeaning, optional=True)
+    readAttempts: int = a_number(default=0, min=0)
+    answerAttempts: int = a_number(default=0, min=0)  # added by the code plan
+
+    def check(self) -> None:
+        _check_place(self)
+        answered = self.answerMessageKey is not None
+        self.need_with("placeAnswer", answered)
+        self.need_with("answerReceivedAt", answered)
+        self.need(answered or self.answerMeaning is None, "answerMeaning without an answer")
+
+
+@entity(TABLES, key=("emergencyId",), unique=("messageKey",))
+class Emergency(Record):  # filled by U2
+    emergencyId: str = a_text()
+    messageKey: str = a_text()
+    text: str = a_long_text()
+    senderApartment: int | None = a_number(optional=True, min=1, max=10)
+    receivedAt: datetime = a_moment()
+    alertedAt: datetime | None = a_moment(optional=True)
+    caseId: int | None = a_number(optional=True, min=1)
+
+
+@entity(TABLES, key=("caseId",), unique=("originKey",))
+class Case(Record):
+    caseId: int = a_number(min=1)
+    originKey: str = a_text()
+    place: str = a_choice(Place)
+    placeApartment: int | None = a_number(optional=True, min=1, max=10)
+    fault: str = a_choice(Fault)
+    urgency: str = a_choice(Urgency)
+    state: str = a_choice(CaseState, default=CaseState.WAITING_FOR_DECISION)
+    joinedToCaseId: int | None = a_number(optional=True, min=1)  # U2
+    currentProposalId: str | None = a_text(optional=True)
+    confirmedSplitId: str | None = a_text(optional=True)
+    openedAt: datetime = a_moment()
+    closedAt: datetime | None = a_moment(optional=True)
+
+    def check(self) -> None:
+        _check_place(self)
+        ended = self.state in (CaseState.CLOSED, CaseState.REJECTED, CaseState.JOINED)
+        self.need_with("closedAt", ended)
+
+
+@entity(TABLES, key=("proposalId",))
+class Proposal(Record):
+    proposalId: str = a_text()
+    caseId: int = a_number(min=1)
+    payer: str = a_choice(Payer)
+    responsibleApartment: int | None = a_number(optional=True, min=1, max=10)
+    reason: str = a_long_text()
+    source: str = a_choice(ProposalSource)
+    unclearReason: str | None = a_choice(UnclearReason, optional=True)
+    ruleId: str | None = a_text(optional=True)
+    ruleVersion: int | None = a_number(optional=True, min=1)
+    clauseId: str | None = a_text(optional=True)
+    quote: str | None = a_long_text(optional=True)
+    relatedCaseIds: tuple[int, ...] | None = a_list(optional=True)  # U2
+    status: str = a_choice(ProposalStatus, default=ProposalStatus.CURRENT)
+
+    def check(self) -> None:
+        self.need_with("responsibleApartment", self.payer == Payer.PRIVATE_OWNER)
+        self.need_with("unclearReason", self.payer == Payer.UNCLEAR)
+        for name in ("ruleId", "ruleVersion", "clauseId", "quote"):
+            self.need_with(name, self.source == ProposalSource.RULE)
+
+
+@entity(TABLES, key=("splitId",), unique=("priceKey",))
+class Split(Record):
+    splitId: str = a_text()
+    caseId: int = a_number(min=1)
+    sequence: int = a_number(min=1)
+    priceKey: str = a_text()
+    price: int = a_number(min=1, max=MAX_PRICE)
+    shares: tuple[tuple[int, int], ...] = a_list()  # (apartment, agorot)
+    exemptions: tuple[tuple[int, str], ...] = a_list(default=())  # (apartment, reason)
+    changeReason: str | None = a_long_text(optional=True)  # U2
+    status: str = a_choice(SplitStatus, default=SplitStatus.SHOWN)
+
+    def check(self) -> None:
+        pairs = all(len(share) == 2 and type(share[1]) is int and share[1] >= 0 for share in self.shares)
+        self.need(pairs, "shares has a wrong entry")
+        self.need([share[0] for share in self.shares] == list(range(1, 11)), "shares are not ten apartments")
+        self.need(sum(share[1] for share in self.shares) == self.price, "shares do not add up to the price")
+        named = all(len(e) == 2 and _is_apartment(e[0]) and isinstance(e[1], str) for e in self.exemptions)
+        self.need(named, "exemptions has a wrong entry")
+
+
+@entity(TABLES, key=("caseId", "apartmentNumber"))
+class Charge(Record):
+    caseId: int = a_number(min=1)
+    apartmentNumber: int = a_number(min=1, max=10)
+    splitId: str = a_text()
+    amount: int = a_number(min=0, max=MAX_PRICE)
+
+
+@entity(TABLES, key=("eventId",))
+class CaseEvent(Record):
+    eventId: str = a_text()
+    caseId: int = a_number(min=1)
+    action: str = a_choice(EventAction)
+    actorRole: str = a_choice(ActorRole)
+    reason: str | None = a_long_text(optional=True)
+    proposalId: str | None = a_text(optional=True)
+    splitId: str | None = a_text(optional=True)
+    occurredAt: datetime = a_moment()
+
+
+# --- Messages (Outbox) ---------------------------------------------------------------------------
+
+
+@entity(PRIVATE, key=("messageId",))
+class OutgoingMessage(Record):
+    messageId: str = a_text()
+    kind: str = a_choice(MessageKind)
+    audience: str = a_choice(Audience)
+    recipientChat: str = a_text()
+    caseId: int | None = a_number(optional=True, min=1)
+    proposalId: str | None = a_text(optional=True)
+    text: str = a_long_text()
+    buttons: tuple[tuple[tuple[str, str], ...], ...] = a_list(default=())  # rows of (label, value)
+    status: str = a_choice(DeliveryStatus, default=DeliveryStatus.WAITING)
+    attempts: int = a_number(default=0, min=0)
+    nextAttemptAt: datetime = a_moment()
+    createdAt: datetime = a_moment()
+    deliveredAt: datetime | None = a_moment(optional=True)
+
+    def check(self) -> None:
+        for row in self.buttons:
+            for button in row:
+                fits = len(button) == 2 and all(isinstance(part, str) for part in button)
+                self.need(fits and len(button[1].encode()) <= 64, "buttons has a wrong entry")
+
+
+# --- Which copy owns the data (added by the code plan, BR11.9) -----------------------------------
+
+
+@entity(TABLES, key=("infoKey",))
+class ServiceInfo(Record):
+    infoKey: str = a_text()
+    ownerId: str = a_text()
+    schemaVersion: int = a_number(min=1)
+
+
+ENTITIES: tuple[type[Record], ...] = (
+    Apartment, Document, Clause, Rule, Resident, TelegramLink, SignInCode, AwaitedInput, HandledMessage,
+    Report, Emergency, Case, Proposal, Split, Charge, CaseEvent, OutgoingMessage,
+)  # fmt: skip
+
+
+@cache
+def entities_of(store: StoreName) -> tuple[type[Record], ...]:
+    """The tables of one store, with the mark that says who owns them."""
+    return (*(e for e in ENTITIES if e.table.store is store), *((ServiceInfo,) if store is TABLES else ()))
+
+
+SAFE_KEY = re.compile(r"[A-Za-z0-9:._-]{1,200}")
+
+
+# --- Keys (functional-spec.md; entities.md) ------------------------------------------------------
+
+
+def report_key(message_key: str) -> str:
+    return f"report-{message_key}"
+
+
+def proposal_key(case_id: int, number: int) -> str:
+    return f"p-{case_id}-{number}"
+
+
+def split_key(case_id: int, sequence: int) -> str:
+    return f"s-{case_id}-{sequence}"
+
+
+def number_of(key: str) -> int:
+    """The running number at the end of a proposal or split key."""
+    return int(key.rsplit("-", 1)[1])

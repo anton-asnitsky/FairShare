@@ -46,6 +46,10 @@ tmp/
 Thumbs.db
 Desktop.ini
 
+# Private files and backups of this PC
+private/
+backups/
+
 # BEGIN AI-DLC:gitignore
 # AI-DLC: local working files
 aidlc/active-space

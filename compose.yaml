@@ -1,0 +1,69 @@
+# FairShare on this PC: the service and its own NocoDB.
+# A second copy: other project name, other ports, other env file (docs/running-fairshare.md).
+name: fairshare
+
+x-service: &service
+  build:
+    context: .
+    target: service
+  image: fairshare-service:local
+  environment: &environment
+    FAIRSHARE_SECRET: ${FAIRSHARE_SECRET:?is missing, run scripts/setup.ps1}
+    COMMITTEE_HEAD_TELEGRAM_ID: ${COMMITTEE_HEAD_TELEGRAM_ID:-}
+    FAIRSHARE_NOCODB_URL: http://nocodb:8080
+    FAIRSHARE_NOCODB_EMAIL: ${FAIRSHARE_NOCODB_EMAIL:-admin@fairshare.example}
+    FAIRSHARE_NOCODB_PASSWORD: ${FAIRSHARE_NOCODB_PASSWORD:?is missing, run scripts/setup.ps1}
+    FAIRSHARE_BASE: ${FAIRSHARE_BASE:-FairShare}
+    FAIRSHARE_DATA_DIR: /data
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    FAIRSHARE_GEMINI_MODEL: ${FAIRSHARE_GEMINI_MODEL:-gemini-3.5-flash-lite}
+  depends_on:
+    nocodb:
+      condition: service_healthy
+
+services:
+  nocodb:
+    image: nocodb/nocodb:2026.12.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FAIRSHARE_NOCODB_PORT:-18090}:8080"
+    environment:
+      NC_ADMIN_EMAIL: ${FAIRSHARE_NOCODB_EMAIL:-admin@fairshare.example}
+      NC_ADMIN_PASSWORD: ${FAIRSHARE_NOCODB_PASSWORD:?is missing, run scripts/setup.ps1}
+      NC_AUTH_JWT_SECRET: ${FAIRSHARE_NOCODB_JWT_SECRET:?is missing, run scripts/setup.ps1}
+      NC_DISABLE_TELE: "true"
+      NC_INVITE_ONLY_SIGNUP: "true"
+    volumes:
+      - nocodb_data:/usr/app/data
+    healthcheck: &nocodb_health
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+  service:
+    <<: *service
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FAIRSHARE_PORT:-8040}:8000"
+    volumes:
+      - private_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  # Loading, backup and restore. They need the service to be stopped (one writer).
+  tool:
+    <<: *service
+    profiles: [tools]
+    volumes:
+      - private_data:/data
+      - ./private:/private:ro
+      - ./backups:/backups
+
+volumes:
+  nocodb_data:
+  # SQLite lives in a Docker volume, never on a Windows folder.
+  private_data:

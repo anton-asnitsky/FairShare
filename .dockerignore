@@ -1,0 +1,7 @@
+# Only what the images need goes in; everything private stays out.
+*
+!pyproject.toml
+!constraints.txt
+!fairshare
+!tests
+**/__pycache__

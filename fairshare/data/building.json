@@ -1,0 +1,26 @@
+{
+  "apartments": [
+    { "apartmentNumber": 1, "floorArea": 70, "isGroundFloor": true },
+    { "apartmentNumber": 2, "floorArea": 70, "isGroundFloor": true },
+    { "apartmentNumber": 3, "floorArea": 70, "isGroundFloor": false },
+    { "apartmentNumber": 4, "floorArea": 70, "isGroundFloor": false },
+    { "apartmentNumber": 5, "floorArea": 90, "isGroundFloor": false },
+    { "apartmentNumber": 6, "floorArea": 90, "isGroundFloor": false },
+    { "apartmentNumber": 7, "floorArea": 90, "isGroundFloor": false },
+    { "apartmentNumber": 8, "floorArea": 90, "isGroundFloor": false },
+    { "apartmentNumber": 9, "floorArea": 120, "isGroundFloor": false },
+    { "apartmentNumber": 10, "floorArea": 120, "isGroundFloor": false }
+  ],
+  "residents": [
+    { "residentId": "res-01", "name": "Ada Example", "apartmentNumber": 1 },
+    { "residentId": "res-02", "name": "Ben Sample", "apartmentNumber": 2 },
+    { "residentId": "res-03", "name": "Carla Invented", "apartmentNumber": 3 },
+    { "residentId": "res-04", "name": "Dan Placeholder", "apartmentNumber": 4 },
+    { "residentId": "res-05", "name": "Eva Fictional", "apartmentNumber": 5 },
+    { "residentId": "res-06", "name": "Finn Imaginary", "apartmentNumber": 6 },
+    { "residentId": "res-07", "name": "Gila Pretend", "apartmentNumber": 7 },
+    { "residentId": "res-08", "name": "Hugo Madeup", "apartmentNumber": 8 },
+    { "residentId": "res-09", "name": "Iris Mockup", "apartmentNumber": 9 },
+    { "residentId": "res-10", "name": "Jon Testcase", "apartmentNumber": 10 }
+  ]
+}

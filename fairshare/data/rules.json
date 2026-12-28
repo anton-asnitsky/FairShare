@@ -1,0 +1,20 @@
+{
+  "rules": [
+    { "ruleId": "R01", "version": 1, "place": "roof", "fault": "leak", "payer": "shared", "clauseId": "bylaws:2:3.1", "status": "active", "reason": "The roof belongs to everyone, so all apartments share the cost." },
+    { "ruleId": "R02", "version": 1, "place": "roof", "fault": "leak", "payer": "covered", "clauseId": "roof-warranty:1:2.1", "status": "active", "reason": "The roof warranty covers leaks until it ends." },
+    { "ruleId": "R03", "version": 1, "place": "lift", "fault": "routineLiftFault", "payer": "covered", "clauseId": "lift-contract:1:4.1", "status": "active", "reason": "The lift service contract covers routine faults." },
+    { "ruleId": "R04", "version": 1, "place": "lift", "fault": "liftRepairOutsideContract", "payer": "shared", "clauseId": "bylaws:2:5.2", "status": "active", "reason": "The service contract does not cover this repair, so the apartments that use the lift share the cost.", "exemptApartments": [1, 2], "exemptionReason": "Ground-floor apartments do not use the lift" },
+    { "ruleId": "R05", "version": 1, "place": "insideApartment", "fault": "burstPipe", "payer": "privateOwner", "clauseId": "bylaws:2:6.1", "status": "active", "reason": "The pipe belongs to the apartment where it burst." },
+    { "ruleId": "R06", "version": 1, "place": "insideApartment", "fault": "blockedDrain", "payer": "privateOwner", "clauseId": "bylaws:2:6.2", "status": "active", "reason": "The drain belongs to the apartment where it is blocked." },
+    { "ruleId": "R07", "version": 1, "place": "mainPipes", "fault": "burstPipe", "payer": "shared", "clauseId": "bylaws:2:4.1", "status": "active", "reason": "The main pipes serve the whole building, so all apartments share the cost." },
+    { "ruleId": "R08", "version": 1, "place": "mainPipes", "fault": "blockedDrain", "payer": "shared", "clauseId": "bylaws:2:4.2", "status": "active", "reason": "The main drain pipes serve the whole building, so all apartments share the cost." },
+    { "ruleId": "R09", "version": 1, "place": "stairwell", "fault": "brokenLight", "payer": "shared", "clauseId": "bylaws:2:7.1", "status": "active", "reason": "The stairwell lights belong to everyone, so all apartments share the cost." },
+    { "ruleId": "R10", "version": 1, "place": "lobby", "fault": "brokenLight", "payer": "shared", "clauseId": "bylaws:2:7.1", "status": "active", "reason": "The lobby lights belong to everyone, so all apartments share the cost." },
+    { "ruleId": "R11", "version": 1, "place": "parking", "fault": "brokenLight", "payer": "shared", "clauseId": "bylaws:2:7.2", "status": "active", "reason": "The parking lights belong to everyone, so all apartments share the cost." },
+    { "ruleId": "R12", "version": 1, "place": "lobby", "fault": "brokenDoorOrGate", "payer": "shared", "clauseId": "bylaws:2:7.3", "status": "active", "reason": "The entrance door belongs to everyone, so all apartments share the cost." },
+    { "ruleId": "R13", "version": 1, "place": "outsideWalls", "fault": "wallCrack", "payer": "shared", "clauseId": "minutes-1:1:2", "status": "active", "reason": "The residents decided to share the cost of cracks in the outside walls." },
+    { "ruleId": "R14", "version": 1, "place": "garden", "fault": "burstPipe", "payer": "shared", "clauseId": "minutes-2:1:3", "status": "draft", "reason": "Sharing this cost was proposed but not decided yet." },
+    { "ruleId": "R15", "version": 1, "place": "parking", "fault": "brokenDoorOrGate", "payer": "shared", "clauseId": "bylaws:1:7.4", "status": "superseded", "reason": "All apartments share the cost of the parking gate." },
+    { "ruleId": "R15", "version": 2, "place": "parking", "fault": "brokenDoorOrGate", "payer": "shared", "clauseId": "bylaws:2:7.4", "status": "needsReview", "reason": "The clause about the parking gate changed. The committee must check who takes part." }
+  ]
+}

@@ -1,0 +1,46 @@
+[project]
+name = "fairshare"
+version = "0.1.0"
+description = "Building committee assistant: from a fault report to exact shares"
+requires-python = ">=3.14"
+
+# Installed with "pip install --group ..."; constraints.txt pins what these need.
+[dependency-groups]
+runtime = [
+  "fastapi==0.169.1",
+  "httpx==0.29.0",
+  "pydantic==2.14.4",
+  "tzdata==2026.6",
+  "uvicorn==0.58.0",
+]
+test = [
+  { include-group = "runtime" },
+  "pytest==9.2.0",
+  "pytest-cov==7.1.0",
+  "ruff==0.17.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = ["nocodb: needs the throwaway NocoDB of compose.test.yaml"]
+
+[tool.coverage.run]
+source = ["fairshare"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use assert, invented secrets and processes they start themselves.
+"tests/**" = ["S101", "S105", "S106", "S603"]

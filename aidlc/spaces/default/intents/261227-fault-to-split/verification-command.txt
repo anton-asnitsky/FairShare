@@ -1,0 +1,1 @@
+docker compose -f compose.test.yaml run --rm --build full pytest tests --cov=fairshare && node flows/build.mjs --check && node --test "flows/tests/**/*.test.mjs"
