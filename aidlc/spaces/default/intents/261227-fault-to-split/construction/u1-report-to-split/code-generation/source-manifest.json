@@ -1,0 +1,292 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-report-to-split",
+  "version": 1,
+  "writes": [
+    {
+      "path": ".dockerignore"
+    },
+    {
+      "path": ".env.example"
+    },
+    {
+      "path": ".github/workflows/tests.yml"
+    },
+    {
+      "path": ".gitignore"
+    },
+    {
+      "path": "Dockerfile"
+    },
+    {
+      "path": "compose.test.yaml"
+    },
+    {
+      "path": "compose.yaml"
+    },
+    {
+      "path": "constraints.txt"
+    },
+    {
+      "path": "docs/running-fairshare.md"
+    },
+    {
+      "path": "fairshare/__init__.py"
+    },
+    {
+      "path": "fairshare/ai_assistant.py"
+    },
+    {
+      "path": "fairshare/api.py"
+    },
+    {
+      "path": "fairshare/building_records.py"
+    },
+    {
+      "path": "fairshare/case_manager/__init__.py"
+    },
+    {
+      "path": "fairshare/case_manager/decisions.py"
+    },
+    {
+      "path": "fairshare/case_manager/files.py"
+    },
+    {
+      "path": "fairshare/case_manager/prices.py"
+    },
+    {
+      "path": "fairshare/case_manager/reading.py"
+    },
+    {
+      "path": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "path": "fairshare/clock.py"
+    },
+    {
+      "path": "fairshare/conversation_router.py"
+    },
+    {
+      "path": "fairshare/cost_splitter.py"
+    },
+    {
+      "path": "fairshare/data/building.json"
+    },
+    {
+      "path": "fairshare/data/documents.json"
+    },
+    {
+      "path": "fairshare/data/rules.json"
+    },
+    {
+      "path": "fairshare/identity.py"
+    },
+    {
+      "path": "fairshare/load.py"
+    },
+    {
+      "path": "fairshare/logs.py"
+    },
+    {
+      "path": "fairshare/model.py"
+    },
+    {
+      "path": "fairshare/open_work.py"
+    },
+    {
+      "path": "fairshare/outbox.py"
+    },
+    {
+      "path": "fairshare/record_store/__init__.py"
+    },
+    {
+      "path": "fairshare/record_store/backup.py"
+    },
+    {
+      "path": "fairshare/record_store/base.py"
+    },
+    {
+      "path": "fairshare/record_store/memory.py"
+    },
+    {
+      "path": "fairshare/record_store/nocodb.py"
+    },
+    {
+      "path": "fairshare/record_store/private.py"
+    },
+    {
+      "path": "fairshare/service.py"
+    },
+    {
+      "path": "fairshare/settings.py"
+    },
+    {
+      "path": "fairshare/texts.py"
+    },
+    {
+      "path": "flows/build.mjs"
+    },
+    {
+      "path": "flows/src/code/alert-text.js"
+    },
+    {
+      "path": "flows/src/code/count-deliveries.js"
+    },
+    {
+      "path": "flows/src/code/count-failures.js"
+    },
+    {
+      "path": "flows/src/code/delivery-result.js"
+    },
+    {
+      "path": "flows/src/code/messages.js"
+    },
+    {
+      "path": "flows/src/code/not-saved-text.js"
+    },
+    {
+      "path": "flows/src/code/note-failure.js"
+    },
+    {
+      "path": "flows/src/code/remember-notice.js"
+    },
+    {
+      "path": "flows/src/code/shared.js"
+    },
+    {
+      "path": "flows/src/code/sort-message.js"
+    },
+    {
+      "path": "flows/src/flows.mjs"
+    },
+    {
+      "path": "flows/src/nodes.mjs"
+    },
+    {
+      "path": "flows/src/problem.mjs"
+    },
+    {
+      "path": "flows/tests/u1/delivery-and-timer.test.mjs"
+    },
+    {
+      "path": "flows/tests/u1/files.test.mjs"
+    },
+    {
+      "path": "flows/tests/u1/leak-check.test.mjs"
+    },
+    {
+      "path": "flows/tests/u1/messages.test.mjs"
+    },
+    {
+      "path": "flows/tests/u1/problem.test.mjs"
+    },
+    {
+      "path": "flows/tests/u1/run-flow.mjs"
+    },
+    {
+      "path": "flows/tests/u1/trace.test.mjs"
+    },
+    {
+      "path": "flows/u1/demo/deliver.json"
+    },
+    {
+      "path": "flows/u1/demo/health.json"
+    },
+    {
+      "path": "flows/u1/demo/messages.json"
+    },
+    {
+      "path": "flows/u1/demo/problem.json"
+    },
+    {
+      "path": "flows/u1/demo/timer.json"
+    },
+    {
+      "path": "flows/u1/test/deliver.json"
+    },
+    {
+      "path": "flows/u1/test/health.json"
+    },
+    {
+      "path": "flows/u1/test/messages.json"
+    },
+    {
+      "path": "flows/u1/test/problem.json"
+    },
+    {
+      "path": "flows/u1/test/timer.json"
+    },
+    {
+      "path": "pyproject.toml"
+    },
+    {
+      "path": "scripts/backup.ps1"
+    },
+    {
+      "path": "scripts/check-leaks.mjs"
+    },
+    {
+      "path": "scripts/common.ps1"
+    },
+    {
+      "path": "scripts/load.ps1"
+    },
+    {
+      "path": "scripts/restore.ps1"
+    },
+    {
+      "path": "scripts/setup.ps1"
+    },
+    {
+      "path": "scripts/start.ps1"
+    },
+    {
+      "path": "tests/u1/conftest.py"
+    },
+    {
+      "path": "tests/u1/helpers.py"
+    },
+    {
+      "path": "tests/u1/samples.py"
+    },
+    {
+      "path": "tests/u1/test_ai_assistant.py"
+    },
+    {
+      "path": "tests/u1/test_api.py"
+    },
+    {
+      "path": "tests/u1/test_building.py"
+    },
+    {
+      "path": "tests/u1/test_decisions.py"
+    },
+    {
+      "path": "tests/u1/test_messages.py"
+    },
+    {
+      "path": "tests/u1/test_model.py"
+    },
+    {
+      "path": "tests/u1/test_money.py"
+    },
+    {
+      "path": "tests/u1/test_record_store.py"
+    },
+    {
+      "path": "tests/u1/test_reports.py"
+    },
+    {
+      "path": "tests/u1/test_settings.py"
+    },
+    {
+      "path": "tests/u1/test_stops_and_repeats.py"
+    },
+    {
+      "path": "tests/u1/test_whole_way.py"
+    },
+    {
+      "path": "tests/u1/world.py"
+    }
+  ]
+}

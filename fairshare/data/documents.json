@@ -1,0 +1,88 @@
+{
+  "documents": [
+    {
+      "documentId": "bylaws",
+      "version": 1,
+      "title": "Bylaws",
+      "validUntil": null,
+      "isLatest": false,
+      "clauses": {
+        "3.1": "The roof is common property. The cost of repairing a leak in the roof is shared by all apartments according to their floor area.",
+        "4.1": "The main water pipes serve the whole building. The cost of repairing a burst main pipe is shared by all apartments according to their floor area.",
+        "4.2": "The cost of clearing a blockage in the main drain pipes is shared by all apartments according to their floor area.",
+        "5.1": "The lift is common property. The committee keeps a service contract for it.",
+        "5.2": "A lift repair that the service contract does not cover is paid by the apartments that use the lift, according to their floor area. The ground-floor apartments do not take part.",
+        "6.1": "Pipes inside an apartment belong to that apartment. If one of them bursts, the owner of the apartment where it burst pays for the repair and for the damage it causes elsewhere.",
+        "6.2": "Drains inside an apartment belong to that apartment. The owner of the apartment where the drain is blocked pays for clearing it.",
+        "7.1": "The cost of repairing the lights in the lobby and the stairwell is shared by all apartments according to their floor area.",
+        "7.2": "The cost of repairing the lights in the parking area is shared by all apartments according to their floor area.",
+        "7.3": "The cost of repairing the entrance door in the lobby is shared by all apartments according to their floor area.",
+        "7.4": "The cost of repairing the parking gate is shared by all apartments according to their floor area."
+      }
+    },
+    {
+      "documentId": "bylaws",
+      "version": 2,
+      "title": "Bylaws",
+      "validUntil": null,
+      "isLatest": true,
+      "clauses": {
+        "3.1": "The roof is common property. The cost of repairing a leak in the roof is shared by all apartments according to their floor area.",
+        "4.1": "The main water pipes serve the whole building. The cost of repairing a burst main pipe is shared by all apartments according to their floor area.",
+        "4.2": "The cost of clearing a blockage in the main drain pipes is shared by all apartments according to their floor area.",
+        "5.1": "The lift is common property. The committee keeps a service contract for it.",
+        "5.2": "A lift repair that the service contract does not cover is paid by the apartments that use the lift, according to their floor area. The ground-floor apartments do not take part.",
+        "6.1": "Pipes inside an apartment belong to that apartment. If one of them bursts, the owner of the apartment where it burst pays for the repair and for the damage it causes elsewhere.",
+        "6.2": "Drains inside an apartment belong to that apartment. The owner of the apartment where the drain is blocked pays for clearing it.",
+        "7.1": "The cost of repairing the lights in the lobby and the stairwell is shared by all apartments according to their floor area.",
+        "7.2": "The cost of repairing the lights in the parking area is shared by all apartments according to their floor area.",
+        "7.3": "The cost of repairing the entrance door in the lobby is shared by all apartments according to their floor area.",
+        "7.4": "The cost of repairing the parking gate is shared by the apartments that have a parking space."
+      }
+    },
+    {
+      "documentId": "lift-contract",
+      "version": 1,
+      "title": "Lift service contract",
+      "validUntil": "2030-12-31",
+      "isLatest": true,
+      "clauses": {
+        "4.1": "The contractor repairs routine faults, such as slow doors, a stuck button or a stopped lift, at no extra cost.",
+        "4.2": "Damage caused by water, fire or misuse, and the replacement of the motor, are not part of this contract."
+      }
+    },
+    {
+      "documentId": "roof-warranty",
+      "version": 1,
+      "title": "Roof warranty",
+      "validUntil": "2025-12-31",
+      "isLatest": true,
+      "clauses": {
+        "2.1": "The roofing company repairs leaks in the roof free of charge until the end of this warranty."
+      }
+    },
+    {
+      "documentId": "minutes-1",
+      "version": 1,
+      "title": "Minutes of the first meeting",
+      "validUntil": null,
+      "isLatest": true,
+      "clauses": {
+        "1": "The committee presented the yearly budget, and the residents approved it.",
+        "2": "It was decided that the cost of repairing cracks in the outside walls is shared by all apartments according to their floor area."
+      }
+    },
+    {
+      "documentId": "minutes-2",
+      "version": 1,
+      "title": "Minutes of the second meeting",
+      "validUntil": null,
+      "isLatest": true,
+      "clauses": {
+        "1": "The residents thanked the committee for the new lights in the stairwell.",
+        "2": "The garden will be watered in the evening only.",
+        "3": "It was proposed that the cost of repairing burst garden pipes is shared by all apartments. The vote was moved to the next meeting."
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+# Shared by the other scripts. ASCII only, so that every PowerShell version reads it the same way.
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path -Parent $PSScriptRoot
+
+# Each copy of FairShare has its own settings, containers, ports, data and bot (BR11.9).
+function Get-CopySettings([string]$Copy) {
+    if ($Copy -eq 'test') {
+        return @{ Env = '.env.test'; Project = 'fairshare-test'; Links = 'links.test.json'; Port = '8041'; NocoPort = '18091' }
+    }
+    return @{ Env = '.env'; Project = 'fairshare'; Links = 'links.json'; Port = '8040'; NocoPort = '18090' }
+}
+
+function Assert-Setup([hashtable]$Settings) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Root $Settings.Env))) {
+        throw "$($Settings.Env) does not exist yet. Run scripts\setup.ps1 first."
+    }
+}
+
+function Invoke-Compose([hashtable]$Settings, [string[]]$Arguments) {
+    $before = Get-Location
+    try {
+        Set-Location -LiteralPath $Root
+        & docker compose --project-name $Settings.Project --env-file $Settings.Env @Arguments | Out-Host
+        return $LASTEXITCODE
+    }
+    finally { Set-Location -LiteralPath $before }
+}
+
+function Start-Copy([hashtable]$Settings) {
+    if ((Invoke-Compose $Settings @('up', '--detach', '--build', '--wait')) -ne 0) {
+        throw 'FairShare did not start. See the reason with: docker compose --project-name ' + $Settings.Project + ' logs service'
+    }
+}
+
+# Loading, backup and restore use the data alone, so the service is stopped meanwhile.
+function Invoke-Tool([hashtable]$Settings, [string[]]$Command) {
+    if ((Invoke-Compose $Settings @('stop', 'service')) -ne 0) { throw 'The service could not be stopped.' }
+    return Invoke-Compose $Settings (@('run', '--rm', '--build', 'tool') + $Command)
+}

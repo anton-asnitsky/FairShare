@@ -1,0 +1,716 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-report-to-split",
+  "upstream_ids": [
+    "FR1.1",
+    "FR1.2",
+    "FR1.3",
+    "FR1.4",
+    "FR2.1",
+    "FR2.2",
+    "FR2.3",
+    "FR2.4",
+    "FR2.5",
+    "FR3.4",
+    "FR4.1",
+    "FR4.2",
+    "FR4.3",
+    "FR4.4",
+    "FR4.5",
+    "FR4.6",
+    "FR4.7",
+    "FR4.8",
+    "FR5.1",
+    "FR5.2",
+    "FR5.3",
+    "FR5.4",
+    "FR5.5",
+    "FR7.1",
+    "FR7.3",
+    "FR7.4",
+    "FR7.5",
+    "FR7.6",
+    "FR8.1",
+    "FR8.2",
+    "FR8.4",
+    "FR8.5",
+    "FR8.6",
+    "FR8.7",
+    "FR8.8",
+    "FR8.9",
+    "FR8.10",
+    "FR8.11",
+    "FR8.12",
+    "FR8.13",
+    "FR9.1",
+    "FR9.2",
+    "FR9.3",
+    "FR9.4",
+    "FR9.6",
+    "FR9.7",
+    "FR10.1",
+    "FR10.2",
+    "FR10.4",
+    "FR10.5",
+    "BR1.1",
+    "BR1.2",
+    "BR1.3",
+    "BR1.4",
+    "BR1.5",
+    "BR2.1",
+    "BR2.2",
+    "BR2.3",
+    "BR2.4",
+    "BR2.5",
+    "BR3.1",
+    "BR3.2",
+    "BR3.3",
+    "BR4.1",
+    "BR4.2",
+    "BR4.3",
+    "BR4.4",
+    "BR4.5",
+    "BR4.6",
+    "BR4.7",
+    "BR4.8",
+    "BR5.1",
+    "BR4.9",
+    "BR4.10",
+    "BR5.2",
+    "BR5.3",
+    "BR5.4",
+    "BR5.5",
+    "BR7.1",
+    "BR7.2",
+    "BR7.3",
+    "BR7.4",
+    "BR7.5",
+    "BR8.1",
+    "BR8.2",
+    "BR8.3",
+    "BR8.4",
+    "BR8.5",
+    "BR8.6",
+    "BR11.2",
+    "BR8.7",
+    "BR8.8",
+    "BR8.9",
+    "BR8.10",
+    "BR8.11",
+    "BR8.12",
+    "BR9.1",
+    "BR9.2",
+    "BR9.3",
+    "BR9.4",
+    "BR9.5",
+    "BR9.6",
+    "BR9.7",
+    "BR10.1",
+    "BR10.2",
+    "BR10.3",
+    "BR10.4",
+    "BR11.1",
+    "BR11.3",
+    "BR11.4",
+    "BR11.5",
+    "BR11.6",
+    "BR11.7",
+    "BR11.8",
+    "BR11.9",
+    "BR11.10",
+    "BR11.11",
+    "BR11.12"
+  ],
+  "coverage": [
+    {
+      "id": "FR1.1",
+      "status": "OK",
+      "target": "fairshare/load.py"
+    },
+    {
+      "id": "FR1.2",
+      "status": "OK",
+      "target": "fairshare/load.py"
+    },
+    {
+      "id": "FR1.3",
+      "status": "OK",
+      "target": "fairshare/building_records.py"
+    },
+    {
+      "id": "FR1.4",
+      "status": "OK",
+      "target": "fairshare/building_records.py"
+    },
+    {
+      "id": "FR2.1",
+      "status": "OK",
+      "target": "fairshare/load.py"
+    },
+    {
+      "id": "FR2.2",
+      "status": "OK",
+      "target": "fairshare/building_records.py"
+    },
+    {
+      "id": "FR2.3",
+      "status": "OK",
+      "target": "fairshare/building_records.py"
+    },
+    {
+      "id": "FR2.4",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR2.5",
+      "status": "OK",
+      "target": "fairshare/building_records.py"
+    },
+    {
+      "id": "FR3.4",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "FR4.1",
+      "status": "OK",
+      "target": "fairshare/ai_assistant.py"
+    },
+    {
+      "id": "FR4.2",
+      "status": "OK",
+      "target": "fairshare/conversation_router.py"
+    },
+    {
+      "id": "FR4.3",
+      "status": "OK",
+      "target": "fairshare/open_work.py"
+    },
+    {
+      "id": "FR4.4",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR4.5",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "FR4.6",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "FR4.7",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "FR4.8",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR5.1",
+      "status": "OK",
+      "target": "flows/src/flows.mjs"
+    },
+    {
+      "id": "FR5.2",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "FR5.3",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "FR5.4",
+      "status": "OK",
+      "target": "flows/src/code/alert-text.js"
+    },
+    {
+      "id": "FR5.5",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "FR7.1",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR7.3",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR7.4",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "FR7.5",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR7.6",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR8.1",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "FR8.2",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "FR8.4",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR8.5",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR8.6",
+      "status": "OK",
+      "target": "fairshare/identity.py"
+    },
+    {
+      "id": "FR8.7",
+      "status": "OK",
+      "target": "fairshare/conversation_router.py"
+    },
+    {
+      "id": "FR8.8",
+      "status": "OK",
+      "target": "fairshare/case_manager/decisions.py"
+    },
+    {
+      "id": "FR8.9",
+      "status": "OK",
+      "target": "flows/src/code/shared.js"
+    },
+    {
+      "id": "FR8.10",
+      "status": "OK",
+      "target": "fairshare/conversation_router.py"
+    },
+    {
+      "id": "FR8.11",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "FR8.12",
+      "status": "OK",
+      "target": "fairshare/case_manager/files.py"
+    },
+    {
+      "id": "FR8.13",
+      "status": "OK",
+      "target": "fairshare/case_manager/prices.py"
+    },
+    {
+      "id": "FR9.1",
+      "status": "OK",
+      "target": "fairshare/cost_splitter.py"
+    },
+    {
+      "id": "FR9.2",
+      "status": "OK",
+      "target": "fairshare/cost_splitter.py"
+    },
+    {
+      "id": "FR9.3",
+      "status": "OK",
+      "target": "fairshare/cost_splitter.py"
+    },
+    {
+      "id": "FR9.4",
+      "status": "OK",
+      "target": "fairshare/case_manager/prices.py"
+    },
+    {
+      "id": "FR9.6",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR9.7",
+      "status": "OK",
+      "target": "fairshare/ai_assistant.py"
+    },
+    {
+      "id": "FR10.1",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR10.2",
+      "status": "OK",
+      "target": "fairshare/outbox.py"
+    },
+    {
+      "id": "FR10.4",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "FR10.5",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "BR1.1",
+      "status": "OK",
+      "target": "fairshare/load.py"
+    },
+    {
+      "id": "BR1.2",
+      "status": "OK",
+      "target": "fairshare/load.py"
+    },
+    {
+      "id": "BR1.3",
+      "status": "OK",
+      "target": "fairshare/building_records.py"
+    },
+    {
+      "id": "BR1.4",
+      "status": "OK",
+      "target": "fairshare/building_records.py"
+    },
+    {
+      "id": "BR1.5",
+      "status": "OK",
+      "target": "fairshare/load.py"
+    },
+    {
+      "id": "BR2.1",
+      "status": "OK",
+      "target": "fairshare/load.py"
+    },
+    {
+      "id": "BR2.2",
+      "status": "OK",
+      "target": "fairshare/building_records.py"
+    },
+    {
+      "id": "BR2.3",
+      "status": "OK",
+      "target": "fairshare/building_records.py"
+    },
+    {
+      "id": "BR2.4",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "BR2.5",
+      "status": "OK",
+      "target": "fairshare/building_records.py"
+    },
+    {
+      "id": "BR3.1",
+      "status": "OK",
+      "target": "fairshare/conversation_router.py"
+    },
+    {
+      "id": "BR3.2",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "BR3.3",
+      "status": "OK",
+      "target": "fairshare/load.py"
+    },
+    {
+      "id": "BR4.1",
+      "status": "OK",
+      "target": "fairshare/ai_assistant.py"
+    },
+    {
+      "id": "BR4.2",
+      "status": "OK",
+      "target": "fairshare/ai_assistant.py"
+    },
+    {
+      "id": "BR4.3",
+      "status": "OK",
+      "target": "fairshare/conversation_router.py"
+    },
+    {
+      "id": "BR4.4",
+      "status": "OK",
+      "target": "fairshare/open_work.py"
+    },
+    {
+      "id": "BR4.5",
+      "status": "OK",
+      "target": "fairshare/case_manager/reading.py"
+    },
+    {
+      "id": "BR4.6",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "BR4.7",
+      "status": "OK",
+      "target": "fairshare/ai_assistant.py"
+    },
+    {
+      "id": "BR4.8",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "BR5.1",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "BR4.9",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "BR4.10",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "BR5.2",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "BR5.3",
+      "status": "OK",
+      "target": "flows/src/flows.mjs"
+    },
+    {
+      "id": "BR5.4",
+      "status": "OK",
+      "target": "flows/src/code/alert-text.js"
+    },
+    {
+      "id": "BR5.5",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "BR7.1",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "BR7.2",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "BR7.3",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "BR7.4",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "BR7.5",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "BR8.1",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "BR8.2",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "BR8.3",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "BR8.4",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "BR8.5",
+      "status": "OK",
+      "target": "fairshare/identity.py"
+    },
+    {
+      "id": "BR8.6",
+      "status": "OK",
+      "target": "fairshare/case_manager/files.py"
+    },
+    {
+      "id": "BR11.2",
+      "status": "OK",
+      "target": "fairshare/conversation_router.py"
+    },
+    {
+      "id": "BR8.7",
+      "status": "OK",
+      "target": "fairshare/case_manager/decisions.py"
+    },
+    {
+      "id": "BR8.8",
+      "status": "OK",
+      "target": "flows/src/code/shared.js"
+    },
+    {
+      "id": "BR8.9",
+      "status": "OK",
+      "target": "fairshare/conversation_router.py"
+    },
+    {
+      "id": "BR8.10",
+      "status": "OK",
+      "target": "flows/src/code/sort-message.js"
+    },
+    {
+      "id": "BR8.11",
+      "status": "OK",
+      "target": "fairshare/case_manager/files.py"
+    },
+    {
+      "id": "BR8.12",
+      "status": "OK",
+      "target": "fairshare/case_manager/prices.py"
+    },
+    {
+      "id": "BR9.1",
+      "status": "OK",
+      "target": "fairshare/cost_splitter.py"
+    },
+    {
+      "id": "BR9.2",
+      "status": "OK",
+      "target": "fairshare/cost_splitter.py"
+    },
+    {
+      "id": "BR9.3",
+      "status": "OK",
+      "target": "fairshare/cost_splitter.py"
+    },
+    {
+      "id": "BR9.4",
+      "status": "OK",
+      "target": "fairshare/case_manager/prices.py"
+    },
+    {
+      "id": "BR9.5",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "BR9.6",
+      "status": "OK",
+      "target": "fairshare/case_manager/decisions.py"
+    },
+    {
+      "id": "BR9.7",
+      "status": "OK",
+      "target": "fairshare/ai_assistant.py"
+    },
+    {
+      "id": "BR10.1",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "BR10.2",
+      "status": "OK",
+      "target": "fairshare/outbox.py"
+    },
+    {
+      "id": "BR10.3",
+      "status": "OK",
+      "target": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "id": "BR10.4",
+      "status": "OK",
+      "target": "fairshare/texts.py"
+    },
+    {
+      "id": "BR11.1",
+      "status": "OK",
+      "target": "fairshare/api.py"
+    },
+    {
+      "id": "BR11.3",
+      "status": "OK",
+      "target": "fairshare/record_store/base.py"
+    },
+    {
+      "id": "BR11.4",
+      "status": "OK",
+      "target": "fairshare/open_work.py"
+    },
+    {
+      "id": "BR11.5",
+      "status": "OK",
+      "target": "flows/src/code/delivery-result.js"
+    },
+    {
+      "id": "BR11.6",
+      "status": "OK",
+      "target": "flows/src/code/not-saved-text.js"
+    },
+    {
+      "id": "BR11.7",
+      "status": "OK",
+      "target": "flows/src/code/count-failures.js"
+    },
+    {
+      "id": "BR11.8",
+      "status": "OK",
+      "target": "flows/src/code/note-failure.js"
+    },
+    {
+      "id": "BR11.9",
+      "status": "OK",
+      "target": "fairshare/record_store/__init__.py"
+    },
+    {
+      "id": "BR11.10",
+      "status": "OK",
+      "target": "fairshare/record_store/backup.py"
+    },
+    {
+      "id": "BR11.11",
+      "status": "OK",
+      "target": "fairshare/case_manager/files.py"
+    },
+    {
+      "id": "BR11.12",
+      "status": "OK",
+      "target": "fairshare/ai_assistant.py"
+    }
+  ]
+}

@@ -1,0 +1,433 @@
+{
+  "name": "FairShare test: Timer",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Every minute",
+      "position": [
+        0,
+        0
+      ],
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Settings",
+      "position": [
+        240,
+        0
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "serviceUrl",
+              "name": "serviceUrl",
+              "value": "http://host.docker.internal:8041",
+              "type": "string"
+            },
+            {
+              "id": "committeeHeadChat",
+              "name": "committeeHeadChat",
+              "value": "FILL_IN_AFTER_IMPORT",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "name": "Finish open work",
+      "position": [
+        480,
+        0
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.serviceUrl }}/timer",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 50000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Finished",
+      "position": [
+        720,
+        0
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "finished",
+              "leftValue": "={{ $json.finished !== undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Deliver",
+      "position": [
+        960,
+        0
+      ],
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "name": "Delivered",
+      "position": [
+        1200,
+        0
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "delivered",
+              "leftValue": "={{ $json.error === undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Count failures",
+      "position": [
+        0,
+        220
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Put in front of every code node by build.mjs.\nconst LIMIT = 4000; // Telegram allows 4096 characters\n\n/** Shown as plain text: Telegram reads the message as HTML. */\nconst plain = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n/** Text of a person without links, commands or names to click on, like as_data in texts.py (BR4.10). */\nconst BREAK = '\\u200b';\nconst asData = (text) =>\n  text\n    .replace(/(?<=[\\p{L}\\p{N}_])([.:@])(?=[\\p{L}\\p{N}_/])/gu, `$1${BREAK}`)\n    .replace(/(?<![\\p{L}\\p{N}_])([/@#$])(?=[\\p{L}\\p{N}_])/gu, `$1${BREAK}`);\n\n/** Cuts a long text into parts, never in the middle of a character. */\nfunction parts(text, room) {\n  const found = [''];\n  for (const character of text) {\n    if (found.at(-1).length + character.length > room) found.push('');\n    found[found.length - 1] += character;\n  }\n  return found;\n}\n\n/**\n * One message, and the rest of a long text for a second one. The heading names the reader (BR8.8).\n * They are two fields of one item, because n8n would try two items again only together.\n */\nfunction withHeading(heading, next, text) {\n  const room = LIMIT - heading.length;\n  const [first, second, third] = parts(asData(text), room);\n  const json = { message: plain(`${heading}\\n${first}`) };\n  if (second === undefined) return [{ json }];\n  const SHORTENED = ' ... (shortened)';\n  const rest = third === undefined ? second : parts(second, room - SHORTENED.length)[0] + SHORTENED;\n  return [{ json: { ...json, rest: plain(`${next}\\n${rest}`) } }];\n}\n\n/** Three failures in a row give one notice, and working again gives one more. */\nfunction noticeAfterThree(state, works, whenDown, whenBack) {\n  state.failures = works ? 0 : (state.failures ?? 0) + 1;\n  const isDue = works ? state.noticeSent : state.failures >= 3 && !state.noticeSent;\n  if (!isDue) return [];\n  return [{ json: { down: !works, message: `To the committee head\\n${works ? whenBack : whenDown}` } }];\n}\n\n// Can waiting messages be sent? (BR11.8) While the service is down, the flow Health tells it (BR11.7).\nif ($('Finish open work').first().json.finished === undefined) return [];\nreturn noticeAfterThree(\n  $getWorkflowStaticData('global'),\n  $input.first().json.error === undefined,\n  'FairShare is working, but its messages cannot be sent at the moment. They are kept. Please check the flow Deliver in n8n.',\n  'Waiting messages are sent again.',\n);\n"
+      }
+    },
+    {
+      "name": "Notice",
+      "position": [
+        240,
+        220
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.committeeHeadChat }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Remember notice",
+      "position": [
+        480,
+        220
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Put in front of every code node by build.mjs.\nconst LIMIT = 4000; // Telegram allows 4096 characters\n\n/** Shown as plain text: Telegram reads the message as HTML. */\nconst plain = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n/** Text of a person without links, commands or names to click on, like as_data in texts.py (BR4.10). */\nconst BREAK = '\\u200b';\nconst asData = (text) =>\n  text\n    .replace(/(?<=[\\p{L}\\p{N}_])([.:@])(?=[\\p{L}\\p{N}_/])/gu, `$1${BREAK}`)\n    .replace(/(?<![\\p{L}\\p{N}_])([/@#$])(?=[\\p{L}\\p{N}_])/gu, `$1${BREAK}`);\n\n/** Cuts a long text into parts, never in the middle of a character. */\nfunction parts(text, room) {\n  const found = [''];\n  for (const character of text) {\n    if (found.at(-1).length + character.length > room) found.push('');\n    found[found.length - 1] += character;\n  }\n  return found;\n}\n\n/**\n * One message, and the rest of a long text for a second one. The heading names the reader (BR8.8).\n * They are two fields of one item, because n8n would try two items again only together.\n */\nfunction withHeading(heading, next, text) {\n  const room = LIMIT - heading.length;\n  const [first, second, third] = parts(asData(text), room);\n  const json = { message: plain(`${heading}\\n${first}`) };\n  if (second === undefined) return [{ json }];\n  const SHORTENED = ' ... (shortened)';\n  const rest = third === undefined ? second : parts(second, room - SHORTENED.length)[0] + SHORTENED;\n  return [{ json: { ...json, rest: plain(`${next}\\n${rest}`) } }];\n}\n\n/** Three failures in a row give one notice, and working again gives one more. */\nfunction noticeAfterThree(state, works, whenDown, whenBack) {\n  state.failures = works ? 0 : (state.failures ?? 0) + 1;\n  const isDue = works ? state.noticeSent : state.failures >= 3 && !state.noticeSent;\n  if (!isDue) return [];\n  return [{ json: { down: !works, message: `To the committee head\\n${works ? whenBack : whenDown}` } }];\n}\n\n// Only after Telegram accepted the notice, so a notice that failed is sent again.\n$getWorkflowStaticData('global').noticeSent = $('Count failures').first().json.down;\nreturn [];\n"
+      }
+    },
+    {
+      "name": "Note failure",
+      "position": [
+        720,
+        220
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Put in front of every code node by build.mjs.\nconst LIMIT = 4000; // Telegram allows 4096 characters\n\n/** Shown as plain text: Telegram reads the message as HTML. */\nconst plain = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n/** Text of a person without links, commands or names to click on, like as_data in texts.py (BR4.10). */\nconst BREAK = '\\u200b';\nconst asData = (text) =>\n  text\n    .replace(/(?<=[\\p{L}\\p{N}_])([.:@])(?=[\\p{L}\\p{N}_/])/gu, `$1${BREAK}`)\n    .replace(/(?<![\\p{L}\\p{N}_])([/@#$])(?=[\\p{L}\\p{N}_])/gu, `$1${BREAK}`);\n\n/** Cuts a long text into parts, never in the middle of a character. */\nfunction parts(text, room) {\n  const found = [''];\n  for (const character of text) {\n    if (found.at(-1).length + character.length > room) found.push('');\n    found[found.length - 1] += character;\n  }\n  return found;\n}\n\n/**\n * One message, and the rest of a long text for a second one. The heading names the reader (BR8.8).\n * They are two fields of one item, because n8n would try two items again only together.\n */\nfunction withHeading(heading, next, text) {\n  const room = LIMIT - heading.length;\n  const [first, second, third] = parts(asData(text), room);\n  const json = { message: plain(`${heading}\\n${first}`) };\n  if (second === undefined) return [{ json }];\n  const SHORTENED = ' ... (shortened)';\n  const rest = third === undefined ? second : parts(second, room - SHORTENED.length)[0] + SHORTENED;\n  return [{ json: { ...json, rest: plain(`${next}\\n${rest}`) } }];\n}\n\n/** Three failures in a row give one notice, and working again gives one more. */\nfunction noticeAfterThree(state, works, whenDown, whenBack) {\n  state.failures = works ? 0 : (state.failures ?? 0) + 1;\n  const isDue = works ? state.noticeSent : state.failures >= 3 && !state.noticeSent;\n  if (!isDue) return [];\n  return [{ json: { down: !works, message: `To the committee head\\n${works ? whenBack : whenDown}` } }];\n}\n\n// A line for the table fairshare_log. Only fixed words, never something from a message (BR11.8).\nconst REFUSED = 'Telegram did not accept the message';\nconst NOT_SENT = 'waiting messages could not be sent';\nconst NOTES = {\n  'Safety message': ['safety message', REFUSED],\n  'Alert': ['emergency alert', REFUSED],\n  'Second alert': ['emergency alert', REFUSED],\n  'Not saved text': ['save message', 'the service did not confirm it twice'],\n  'Not saved message': ['not saved message', REFUSED],\n  'Second not saved message': ['not saved message', REFUSED],\n  'Deliver': ['delivery', NOT_SENT],\n  'Delivered': ['delivery', NOT_SENT],\n  'Finished': ['timer', 'the service did not answer'],\n  'Notice': ['outage notice', REFUSED],\n};\nconst [step, reason] = NOTES[$prevNode.name] ?? ['flow', 'unknown failure'];\nreturn [{ json: { step, reason } }];\n"
+      }
+    },
+    {
+      "name": "Write log",
+      "position": [
+        960,
+        220
+      ],
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "fairshare_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "loggedAt": "={{ $now.toISO() }}",
+            "step": "={{ $json.step }}",
+            "reason": "={{ $json.reason }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "loggedAt",
+              "displayName": "loggedAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "date"
+            },
+            {
+              "id": "step",
+              "displayName": "step",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Finish open work",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finish open work": {
+      "main": [
+        [
+          {
+            "node": "Finished",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finished": {
+      "main": [
+        [
+          {
+            "node": "Deliver",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Deliver",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Note failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deliver": {
+      "main": [
+        [
+          {
+            "node": "Delivered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivered": {
+      "main": [
+        [
+          {
+            "node": "Count failures",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Count failures",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Note failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count failures": {
+      "main": [
+        [
+          {
+            "node": "Notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notice": {
+      "main": [
+        [
+          {
+            "node": "Remember notice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Note failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Note failure": {
+      "main": [
+        [
+          {
+            "node": "Write log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

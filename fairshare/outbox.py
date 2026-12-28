@@ -1,0 +1,161 @@
+"""Outbox: keeps every message until it is delivered (ADR-006, BR11.5)."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from datetime import timedelta
+from enum import StrEnum
+
+from fairshare import texts
+from fairshare.clock import Clock
+from fairshare.logs import log_failure
+from fairshare.model import Audience, DeliveryStatus, MessageKind, OutgoingMessage
+from fairshare.record_store import RecordStore
+from fairshare.texts import Buttons
+
+AT_ONCE = 20
+NO_RESULT_AFTER = timedelta(minutes=2)
+LONGEST_WAIT = 30  # minutes
+BLOCKING_TRIES = 3  # after these, 7 minutes in all, a message no longer holds back later ones
+
+# Without an approval a resident gets nothing else (BR10.2).
+RESIDENT_KINDS = {MessageKind.ASK_PLACE, MessageKind.NOT_REGISTERED, MessageKind.DECISION}
+
+
+class NotAllowed(Exception):
+    """The message would go to the wrong reader, so it is not prepared."""
+
+
+class Outcome(StrEnum):
+    DELIVERED = "delivered"
+    RETRY = "retry"
+    UNREACHABLE = "unreachable"
+
+
+@dataclass(frozen=True)
+class About:
+    """What a message is about. The cause makes it unique (functional-spec.md, workflow 10)."""
+
+    cause: str
+    case_id: int | None = None
+    proposal_id: str | None = None
+
+
+class Outbox:
+    def __init__(self, store: RecordStore, clock: Clock, head_chat: str | None) -> None:
+        self._store = store
+        self._clock = clock
+        self._head_chat = head_chat
+
+    def to_resident(self, kind: MessageKind, about: About, chat: str | None, text: str) -> None:
+        self._prepare(kind, Audience.RESIDENT, about, chat, text, ())
+
+    def to_committee_head(
+        self, kind: MessageKind, about: About, chat: str | None, text: str, buttons: Buttons = ()
+    ) -> None:
+        self._prepare(kind, Audience.COMMITTEE_HEAD, about, chat, text, buttons)
+
+    def _prepare(
+        self, kind: MessageKind, audience: Audience, about: About, chat: str | None, text: str, buttons: Buttons
+    ) -> None:
+        """Saves the message once. The same cause never makes a second one."""
+        if (kind in RESIDENT_KINDS) != (audience is Audience.RESIDENT):
+            log_failure("prepare message", f"{kind} is not allowed for this reader", about.case_id)
+            raise NotAllowed(f"{kind} cannot be sent to this reader.")
+        if not text.startswith(texts.HEADERS[audience] + "\n"):  # BR8.8
+            raise NotAllowed(f"{kind} does not name its reader.")
+        if chat is None:
+            return  # not set yet: finishing open work prepares it later
+        if self.is_prepared(kind, about.cause):
+            return
+        now = self._clock.now()
+        self._store.insert_once(
+            OutgoingMessage(
+                messageId=f"{kind}:{about.cause}",
+                kind=kind,
+                audience=audience,
+                recipientChat=chat,
+                caseId=about.case_id,
+                proposalId=about.proposal_id,
+                text=text,
+                buttons=buttons,
+                nextAttemptAt=now,
+                createdAt=now,
+            )
+        )
+
+    def is_prepared(self, kind: MessageKind, cause: str) -> bool:
+        return self._store.get(OutgoingMessage, messageId=f"{kind}:{cause}") is not None
+
+    def collect(self) -> Sequence[OutgoingMessage]:
+        """The next messages to send, oldest first, one for each chat (E5).
+
+        While a message is on its way, later ones for the same chat wait. They also wait for the
+        next try of an older one, but only a few times, so one bad message cannot block a chat for
+        good. The flow asks again after every round, so they follow in their order.
+        """
+        with self._store.one_change():
+            now = self._clock.now()
+            waiting = [
+                message
+                for message in map(self._to_present_chat, self._store.find(OutgoingMessage))
+                if message is not None and message.status in (DeliveryStatus.WAITING, DeliveryStatus.HANDED_OVER)
+            ]
+            busy = {
+                m.recipientChat for m in waiting if m.status == DeliveryStatus.HANDED_OVER and m.nextAttemptAt > now
+            }
+            taken: list[OutgoingMessage] = []
+            for message in waiting:
+                if len(taken) == AT_ONCE:
+                    break
+                if message.recipientChat in busy:
+                    continue
+                if message.nextAttemptAt > now:  # it failed, and waits for its next try
+                    if message.attempts <= BLOCKING_TRIES:
+                        busy.add(message.recipientChat)
+                    continue
+                busy.add(message.recipientChat)
+                handed_over = replace(
+                    message,
+                    status=DeliveryStatus.HANDED_OVER,
+                    attempts=message.attempts + 1,
+                    nextAttemptAt=now + NO_RESULT_AFTER,
+                )
+                taken.append(self._store.update(handed_over))
+            return taken
+
+    def _to_present_chat(self, message: OutgoingMessage) -> OutgoingMessage | None:
+        """The number of the committee head may have been corrected since. None if there is no number now."""
+        if message.audience != Audience.COMMITTEE_HEAD:
+            return message
+        return replace(message, recipientChat=self._head_chat) if self._head_chat else None
+
+    def report_delivery(self, message_id: str, outcome: Outcome) -> None:
+        """What happened to one message (E6)."""
+        with self._store.one_change():
+            message = self._store.get(OutgoingMessage, messageId=message_id)
+            if message is None:
+                log_failure("report delivery", "unknown message")
+                return
+            if message.status in (DeliveryStatus.DELIVERED, DeliveryStatus.FAILED):
+                return
+            now = self._clock.now()
+            if outcome is Outcome.DELIVERED:
+                changed = replace(message, status=DeliveryStatus.DELIVERED, deliveredAt=now)
+            elif outcome is Outcome.UNREACHABLE and message.audience == Audience.RESIDENT:
+                changed = replace(message, status=DeliveryStatus.FAILED)
+                log_failure("deliver message", "the chat cannot be reached", message.caseId)
+            else:  # also a committee head who did not press Start yet: without them no case goes on
+                minutes = min(LONGEST_WAIT, 2 ** min(max(message.attempts, 1) - 1, 10))
+                again = now + timedelta(minutes=minutes)
+                changed = replace(message, status=DeliveryStatus.WAITING, nextAttemptAt=again)
+                log_failure("deliver message", "will be tried again", message.caseId)
+            self._store.update(changed)
+
+    def report_failures(self, head_chat: str | None) -> None:
+        """Tells the committee head once about each case message that a resident cannot get."""
+        with self._store.one_change():
+            for message in self._store.find(OutgoingMessage, status=DeliveryStatus.FAILED):
+                if message.audience == Audience.RESIDENT and message.caseId is not None:
+                    about = About(message.messageId, message.caseId, message.proposalId)
+                    text = texts.delivery_problem(message.caseId)
+                    self.to_committee_head(MessageKind.DELIVERY_PROBLEM, about, head_chat, text)
