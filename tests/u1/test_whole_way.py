@@ -31,7 +31,7 @@ URL = "http://127.0.0.1:8000"
 START = """
 import json, sys, httpx
 from fairshare import ai_assistant, api
-answer = {"isFault": True, "place": "roof", "apartment": None, "fault": "leak", "urgency": "normal"}
+answer = {"isFault": True, "place": "roof", "placeWords": "The roof", "fault": "leak", "urgency": "normal"}
 def reply(request):
     parts = [{"text": json.dumps(answer)}]
     return httpx.Response(200, json={"candidates": [{"content": {"parts": parts}}]})
@@ -42,15 +42,16 @@ sys.exit(api.main())
 
 
 class Process:
-    def __init__(self, environment):
+    def __init__(self, environment, script=START):
         self.environment = environment
+        self.script = script
         self.log = ""
         self.running = None
         self.slowest = 0.0
 
     def start(self):
         self.running = subprocess.Popen(
-            [sys.executable, "-c", START],
+            [sys.executable, "-c", self.script],
             env=self.environment,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -86,12 +87,8 @@ class Process:
         return result
 
 
-@pytest.fixture
-def service(nocodb, tmp_path):
-    base = nocodb.new_base()
-    links = tmp_path / "links.json"
-    links.write_text(json.dumps([{"telegramAccount": ME, "residentId": "res-04"}]))
-    environment = {
+def new_environment(nocodb, folder):
+    return {
         **{name: os.environ[name] for name in ("PATH", "PYTHONPATH", "HOME") if name in os.environ},
         "PYTHONUNBUFFERED": "1",
         "FAIRSHARE_SECRET": SECRET,
@@ -99,16 +96,31 @@ def service(nocodb, tmp_path):
         "FAIRSHARE_NOCODB_URL": nocodb.url,
         "FAIRSHARE_NOCODB_EMAIL": nocodb.login["email"],
         "FAIRSHARE_NOCODB_PASSWORD": nocodb.login["password"],
-        "FAIRSHARE_BASE": base,
-        "FAIRSHARE_DATA_DIR": str(tmp_path / "data"),
+        "FAIRSHARE_BASE": nocodb.new_base(),
+        "FAIRSHARE_DATA_DIR": str(folder / "data"),
         "GEMINI_API_KEY": KEY,
         "FAIRSHARE_GEMINI_MODEL": "some-model",
+        "FAIRSHARE_GEMINI_LARGER_MODEL": "larger-model",
+        "FAIRSHARE_FINGERPRINT_KEY": "invented-fingerprint-key",
+        "FAIRSHARE_FIRST_CASE_NUMBER": "1",
     }
-    loading = [sys.executable, "-m", "fairshare.load", str(links)]
+
+
+def load_into(environment, folder, links):
+    file = folder / "links.json"
+    file.write_text(json.dumps(links))
+    loading = [sys.executable, "-m", "fairshare.load", str(file)]
     loaded = subprocess.run(loading, env=environment, capture_output=True, text=True, timeout=120)
     assert loaded.returncode == 0, loaded.stdout
+    return loaded.stdout + loaded.stderr
+
+
+@pytest.fixture
+def service(nocodb, tmp_path):
+    environment = new_environment(nocodb, tmp_path)
+    load_into(environment, tmp_path, [{"telegramAccount": ME, "residentId": "res-04"}])
     process = Process(environment)
-    process.tables = nocodb.store(base)
+    process.tables = nocodb.store(environment["FAIRSHARE_BASE"])
     process.start()
     yield process
     if process.running.poll() is None:

@@ -7,8 +7,15 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
-from fairshare.model import Kind, StoreName, Table
-from fairshare.record_store.base import Conflict, Row, Store, StoreUnavailable, WrongTables
+from fairshare.model import SCHEMA_VERSION, Kind, StoreName, Table
+from fairshare.record_store.base import (
+    OTHER_VERSION,
+    Conflict,
+    Row,
+    Store,
+    StoreUnavailable,
+    WrongTables,
+)
 
 SQL_TYPES = {Kind.INTEGER: "INTEGER", Kind.BOOLEAN: "INTEGER"}  # everything else is TEXT
 
@@ -24,6 +31,7 @@ class SqliteStore(Store):
         self._db.close()
 
     def prepare(self) -> None:
+        self._check_version()
         for entity in self.entities:
             table = entity.table
             expected = {n: SQL_TYPES.get(c.kind, "TEXT") for n, c in table.columns.items()}
@@ -32,6 +40,13 @@ class SqliteStore(Store):
                 self._create(table, expected)
             elif found != expected:
                 raise WrongTables(f"The private table {table.name} does not match this version.")
+
+    def _check_version(self) -> None:
+        """Before anything is made, so that data of piece 1 stays as it was (BR11.9). Piece 1 wrote no number."""
+        if not self._run("SELECT name FROM sqlite_schema LIMIT 1"):
+            self._run(f"PRAGMA user_version = {SCHEMA_VERSION}")  # first, so that a stop does no harm
+        elif self._run("PRAGMA user_version") != [(SCHEMA_VERSION,)]:
+            raise WrongTables(OTHER_VERSION)
 
     def _create(self, table: Table, types: dict[str, str]) -> None:
         parts = [f'"{n}" {t}{" NOT NULL" if table.columns[n].required else ""}' for n, t in types.items()]

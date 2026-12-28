@@ -14,6 +14,18 @@ COMPLETE = {
     "FAIRSHARE_DATA_DIR": "/data",
     "GEMINI_API_KEY": "invented-key",
     "FAIRSHARE_GEMINI_MODEL": "some-model",
+    "FAIRSHARE_GEMINI_LARGER_MODEL": "larger-model",
+    "FAIRSHARE_FINGERPRINT_KEY": "invented-fingerprint-key",
+    "FAIRSHARE_FIRST_CASE_NUMBER": "101",
+    "GMAIL_CLIENT_ID": "invented-client-id",
+    "GMAIL_CLIENT_SECRET": "invented-client-secret",
+    "FAIRSHARE_GOOGLE_SIGNIN_FILE": "/data/signin.json",
+}
+OPTIONAL = {
+    "COMMITTEE_HEAD_TELEGRAM_ID",
+    "GMAIL_CLIENT_ID",
+    "GMAIL_CLIENT_SECRET",
+    "FAIRSHARE_GOOGLE_SIGNIN_FILE",
 }
 
 
@@ -24,7 +36,7 @@ def test_br11_9_every_copy_reads_its_own_settings():
     assert settings.committee_head == "111"
 
 
-@pytest.mark.parametrize("name", [n for n in COMPLETE if n != "COMMITTEE_HEAD_TELEGRAM_ID"])
+@pytest.mark.parametrize("name", [n for n in COMPLETE if n not in OPTIONAL])
 def test_br11_9_a_missing_setting_is_named_without_any_value(name):
     with pytest.raises(SettingMissing) as error:
         load_settings({**COMPLETE, name: "  "})

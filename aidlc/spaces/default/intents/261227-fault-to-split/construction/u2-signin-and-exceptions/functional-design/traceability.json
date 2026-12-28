@@ -1,0 +1,328 @@
+{
+  "stage": "functional-design",
+  "unit": "u2-signin-and-exceptions",
+  "upstream_ids": [
+    "FR2.3",
+    "FR3.1",
+    "FR3.2",
+    "FR3.3",
+    "FR3.4",
+    "FR3.5",
+    "FR4.4",
+    "FR4.6",
+    "FR4.7",
+    "FR5.6",
+    "FR6.1",
+    "FR6.2",
+    "FR6.3",
+    "FR6.4",
+    "FR6.5",
+    "FR6.6",
+    "FR6.7",
+    "FR7.2",
+    "FR7.3",
+    "FR7.4",
+    "FR7.6",
+    "FR8.1",
+    "FR8.2",
+    "FR8.3",
+    "FR8.6",
+    "FR8.7",
+    "FR8.9",
+    "FR8.10",
+    "FR8.11",
+    "FR8.12",
+    "FR9.2",
+    "FR9.4",
+    "FR9.5",
+    "FR9.7",
+    "FR10.1",
+    "FR10.2",
+    "FR10.3",
+    "FR10.4"
+  ],
+  "coverage": [
+    {
+      "id": "FR2.3",
+      "status": "OK",
+      "target": "BR7.6"
+    },
+    {
+      "id": "FR3.1",
+      "status": "OK",
+      "target": "BR3.4, BR3.5, BR3.8, BR3.9, BR3.10"
+    },
+    {
+      "id": "FR3.2",
+      "status": "OK",
+      "target": "BR3.7"
+    },
+    {
+      "id": "FR3.3",
+      "status": "OK",
+      "target": "BR3.5"
+    },
+    {
+      "id": "FR3.4",
+      "status": "OK",
+      "target": "BR3.4"
+    },
+    {
+      "id": "FR3.5",
+      "status": "OK",
+      "target": "BR3.6"
+    },
+    {
+      "id": "FR4.4",
+      "status": "OK",
+      "target": "BR8.14"
+    },
+    {
+      "id": "FR4.6",
+      "status": "OK",
+      "target": "BR10.7"
+    },
+    {
+      "id": "FR4.7",
+      "status": "OK",
+      "target": "BR7.7"
+    },
+    {
+      "id": "FR5.6",
+      "status": "OK",
+      "target": "BR5.6, BR5.7, BR5.8, BR5.9"
+    },
+    {
+      "id": "FR6.1",
+      "status": "OK",
+      "target": "BR6.1, BR6.3"
+    },
+    {
+      "id": "FR6.2",
+      "status": "OK",
+      "target": "BR6.5"
+    },
+    {
+      "id": "FR6.3",
+      "status": "OK",
+      "target": "BR6.5"
+    },
+    {
+      "id": "FR6.4",
+      "status": "OK",
+      "target": "BR6.5"
+    },
+    {
+      "id": "FR6.5",
+      "status": "OK",
+      "target": "BR6.3"
+    },
+    {
+      "id": "FR6.6",
+      "status": "OK",
+      "target": "BR6.6, BR6.7"
+    },
+    {
+      "id": "FR6.7",
+      "status": "OK",
+      "target": "BR6.2"
+    },
+    {
+      "id": "FR7.2",
+      "status": "OK",
+      "target": "BR7.6, BR7.7, BR7.8"
+    },
+    {
+      "id": "FR7.3",
+      "status": "OK",
+      "target": "BR7.8, BR7.9"
+    },
+    {
+      "id": "FR7.4",
+      "status": "OK",
+      "target": "BR7.10, BR7.11"
+    },
+    {
+      "id": "FR7.6",
+      "status": "OK",
+      "target": "BR7.8, BR8.14, BR8.18"
+    },
+    {
+      "id": "FR8.1",
+      "status": "OK",
+      "target": "BR6.5"
+    },
+    {
+      "id": "FR8.2",
+      "status": "OK",
+      "target": "BR8.13"
+    },
+    {
+      "id": "FR8.3",
+      "status": "OK",
+      "target": "BR8.14, BR8.15, BR8.16, BR8.17, BR8.18, BR8.19"
+    },
+    {
+      "id": "FR8.6",
+      "status": "OK",
+      "target": "BR8.24"
+    },
+    {
+      "id": "FR8.7",
+      "status": "OK",
+      "target": "BR6.7, BR8.19, BR8.22, BR8.24, BR11.16"
+    },
+    {
+      "id": "FR8.9",
+      "status": "OK",
+      "target": "BR10.7"
+    },
+    {
+      "id": "FR8.10",
+      "status": "OK",
+      "target": "BR8.16, BR8.20, BR8.21, BR8.22, BR9.8"
+    },
+    {
+      "id": "FR8.11",
+      "status": "OK",
+      "target": "BR8.20"
+    },
+    {
+      "id": "FR8.12",
+      "status": "OK",
+      "target": "BR8.13, BR8.15, BR8.23"
+    },
+    {
+      "id": "FR9.2",
+      "status": "OK",
+      "target": "BR7.12"
+    },
+    {
+      "id": "FR9.4",
+      "status": "OK",
+      "target": "BR9.10, BR9.12"
+    },
+    {
+      "id": "FR9.5",
+      "status": "OK",
+      "target": "BR9.8, BR9.9, BR9.10, BR9.11"
+    },
+    {
+      "id": "FR9.7",
+      "status": "OK",
+      "target": "BR7.8"
+    },
+    {
+      "id": "FR10.1",
+      "status": "OK",
+      "target": "BR6.3, BR10.5, BR10.6"
+    },
+    {
+      "id": "FR10.2",
+      "status": "OK",
+      "target": "BR10.7"
+    },
+    {
+      "id": "FR10.3",
+      "status": "OK",
+      "target": "BR3.5, BR3.8, BR10.7"
+    },
+    {
+      "id": "FR10.4",
+      "status": "OK",
+      "target": "BR6.4, BR10.5"
+    }
+  ],
+  "reverse": [
+    {
+      "id": "BR11.13",
+      "status": "N/A",
+      "target": "quality requirement NFR4, NFR5"
+    },
+    {
+      "id": "BR11.14",
+      "status": "N/A",
+      "target": "quality requirement NFR7, NFR15"
+    },
+    {
+      "id": "BR11.15",
+      "status": "N/A",
+      "target": "quality requirement NFR8, NFR9"
+    },
+    {
+      "id": "BR10.1",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, replaced here by BR10.5"
+    },
+    {
+      "id": "BR2.3",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, cited here unchanged"
+    },
+    {
+      "id": "BR10.2",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, replaced here by BR10.7"
+    },
+    {
+      "id": "BR3.1",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, replaced here by BR3.4"
+    },
+    {
+      "id": "BR3.3",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, replaced here by BR3.10"
+    },
+    {
+      "id": "BR4.4",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, cited here unchanged"
+    },
+    {
+      "id": "BR5.4",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, replaced here by BR5.9"
+    },
+    {
+      "id": "BR7.3",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, replaced here by BR7.10"
+    },
+    {
+      "id": "BR8.10",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, replaced here by BR8.20"
+    },
+    {
+      "id": "BR8.11",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, replaced here by BR8.23"
+    },
+    {
+      "id": "BR8.2",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, replaced here by BR8.13"
+    },
+    {
+      "id": "BR8.5",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, cited here unchanged"
+    },
+    {
+      "id": "BR8.6",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, cited here unchanged"
+    },
+    {
+      "id": "BR9.1",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, cited here unchanged"
+    },
+    {
+      "id": "BR9.4",
+      "status": "N/A",
+      "target": "rule of U1, defined in u1-report-to-split, replaced here by BR9.12"
+    }
+  ]
+}

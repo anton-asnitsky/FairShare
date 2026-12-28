@@ -12,8 +12,10 @@ from enum import Enum, StrEnum
 from functools import cache
 from typing import Any, dataclass_transform
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 1 was piece 1; the data of the two is never mixed
 MAX_PRICE = 999_999_999  # agorot
+MAX_REASON = 500  # characters (BR8.16)
+MAX_BUTTONS = 12  # in one message (E5)
 
 
 class InvalidRecord(ValueError):
@@ -113,6 +115,10 @@ class UnclearReason(StrEnum):
     PLACE_OR_FAULT_UNKNOWN = "placeOrFaultUnknown"
     NOT_A_FAULT = "notAFault"
     MODEL_UNAVAILABLE = "modelUnavailable"
+    # No rule, and no usable suggestion either (BR7.9):
+    NO_DOCUMENT = "noDocument"
+    SUGGESTION_REJECTED = "suggestionRejected"
+    SUGGESTION_UNAVAILABLE = "suggestionUnavailable"
 
 
 class SplitStatus(StrEnum):
@@ -145,6 +151,13 @@ class ActorRole(StrEnum):
 class AwaitedKind(StrEnum):
     PLACE = "place"
     PRICE = "price"
+    REASON = "reason"
+    SHARES = "shares"
+
+
+class DraftKind(StrEnum):
+    CORRECTION = "correction"
+    SHARES = "shares"
 
 
 class Meaning(StrEnum):
@@ -153,6 +166,12 @@ class Meaning(StrEnum):
     PRICE = "price"
     BUTTON = "button"
     NOT_LINKED = "notLinked"
+    SIGN_IN_EMAIL = "signInEmail"
+    SIGN_IN_CODE = "signInCode"
+    ALREADY_SIGNED_IN = "alreadySignedIn"
+    REASON = "reason"
+    SHARES = "shares"
+    OPEN_EMERGENCY = "openEmergency"
 
 
 class HandledStatus(StrEnum):
@@ -175,6 +194,16 @@ class ButtonAction(StrEnum):
     CHANGE = "change"
     CANCEL_SPLIT = "cancelsplit"
     CLOSE = "close"
+    CORRECT = "correct"
+    FIX_PLACE = "fixplace"
+    FIX_PAYER = "fixpayer"
+    SET_PLACE = "setplace"
+    SET_FAULT = "setfault"
+    SET_PAYER = "setpayer"
+    SET_APARTMENT = "setapt"
+    CANCEL_DRAFT = "canceldraft"
+    CHANGE_SHARES = "shares"
+    OPEN = "open"  # its target is an emergency, not a case
 
 
 class MessageKind(StrEnum):
@@ -192,6 +221,18 @@ class MessageKind(StrEnum):
     BUTTON_REFUSED = "buttonRefused"
     DELIVERY_PROBLEM = "deliveryProblem"
     CHARGE_PROBLEM = "chargeProblem"
+    CODE_SENT = "codeSent"
+    TOO_MANY_CODES = "tooManyCodes"
+    WRONG_CODE = "wrongCode"
+    SIGNED_IN = "signedIn"
+    CORRECT_STEP = "correctStep"
+    ASK_REASON = "askReason"
+    ASK_SHARES = "askShares"
+    INPUT_REFUSED = "inputRefused"
+    NOTHING_CHANGED = "nothingChanged"
+    DRAFT_CANCELLED = "draftCancelled"
+    REPORT_JOINED = "reportJoined"
+    CASE_JOINED = "caseJoined"
 
 
 class Audience(StrEnum):
@@ -362,6 +403,13 @@ def _is_apartment(value: Any) -> bool:
     return type(value) is int and 1 <= value <= 10
 
 
+def _check_shares(record: Any) -> None:
+    """Ten whole amounts, for apartments 1 to 10 in this order."""
+    pairs = all(len(share) == 2 and type(share[1]) is int and share[1] >= 0 for share in record.shares)
+    record.need(pairs, "shares has a wrong entry")
+    record.need([share[0] for share in record.shares] == list(range(1, 11)), "shares are not ten apartments")
+
+
 TABLES, PRIVATE = StoreName.TABLES, StoreName.PRIVATE
 
 
@@ -426,7 +474,7 @@ class Resident(Record):
     residentId: str = a_text()
     name: str = a_text()
     apartmentNumber: int = a_number(min=1, max=10)
-    emailFingerprint: str | None = a_text(optional=True)  # U2
+    emailFingerprint: str | None = a_text(optional=True)  # without one, this resident cannot sign in
 
 
 @entity(PRIVATE, key=("telegramAccount",))
@@ -437,10 +485,10 @@ class TelegramLink(Record):
 
 
 @entity(PRIVATE, key=("codeId",))
-class SignInCode(Record):  # filled by U2
+class SignInCode(Record):
     codeId: str = a_text()
     telegramAccount: str = a_text()
-    residentId: str = a_text()
+    residentId: str | None = a_text(optional=True)  # empty: the address is not known (BR3.5)
     codeFingerprint: str = a_text()
     attempts: int = a_number(default=0, min=0, max=3)
     issuedAt: datetime = a_moment()
@@ -460,7 +508,7 @@ class AwaitedInput(Record):
     expiresAt: datetime = a_moment()
 
     def check(self) -> None:
-        self.need_with("caseId", self.kind == AwaitedKind.PRICE)
+        self.need_with("caseId", self.kind != AwaitedKind.PLACE)
         self.need_with("reportId", self.kind == AwaitedKind.PLACE)
 
 
@@ -479,7 +527,8 @@ class HandledMessage(Record):
 
     def check(self) -> None:
         self.need_with("reportId", self.meaning in (Meaning.REPORT, Meaning.PLACE_ANSWER))
-        self.need_with("caseId", self.meaning in (Meaning.PRICE, Meaning.BUTTON))
+        about_a_case = (Meaning.PRICE, Meaning.BUTTON, Meaning.REASON, Meaning.SHARES)
+        self.need_with("caseId", self.meaning in about_a_case)
         self.need_with("action", self.meaning == Meaning.BUTTON)
         with_target = self.meaning == Meaning.BUTTON and self.action != ButtonAction.CLOSE
         self.need_with("targetNumber", with_target)
@@ -523,7 +572,7 @@ class Report(Record):
 
 
 @entity(TABLES, key=("emergencyId",), unique=("messageKey",))
-class Emergency(Record):  # filled by U2
+class Emergency(Record):
     emergencyId: str = a_text()
     messageKey: str = a_text()
     text: str = a_long_text()
@@ -542,7 +591,7 @@ class Case(Record):
     fault: str = a_choice(Fault)
     urgency: str = a_choice(Urgency)
     state: str = a_choice(CaseState, default=CaseState.WAITING_FOR_DECISION)
-    joinedToCaseId: int | None = a_number(optional=True, min=1)  # U2
+    joinedToCaseId: int | None = a_number(optional=True, min=1)
     currentProposalId: str | None = a_text(optional=True)
     confirmedSplitId: str | None = a_text(optional=True)
     openedAt: datetime = a_moment()
@@ -552,6 +601,8 @@ class Case(Record):
         _check_place(self)
         ended = self.state in (CaseState.CLOSED, CaseState.REJECTED, CaseState.JOINED)
         self.need_with("closedAt", ended)
+        self.need_with("joinedToCaseId", self.state == CaseState.JOINED)
+        self.need(self.joinedToCaseId != self.caseId, "joinedToCaseId is the case itself")
 
 
 @entity(TABLES, key=("proposalId",))
@@ -567,14 +618,65 @@ class Proposal(Record):
     ruleVersion: int | None = a_number(optional=True, min=1)
     clauseId: str | None = a_text(optional=True)
     quote: str | None = a_long_text(optional=True)
-    relatedCaseIds: tuple[int, ...] | None = a_list(optional=True)  # U2
+    relatedCaseIds: tuple[int, ...] | None = a_list(optional=True)
     status: str = a_choice(ProposalStatus, default=ProposalStatus.CURRENT)
 
     def check(self) -> None:
         self.need_with("responsibleApartment", self.payer == Payer.PRIVATE_OWNER)
         self.need_with("unclearReason", self.payer == Payer.UNCLEAR)
-        for name in ("ruleId", "ruleVersion", "clauseId", "quote"):
+        # No source, but a payer: the committee head chose it (BR8.18).
+        self.need(self.payer != Payer.UNCLEAR or self.source == ProposalSource.NONE, "an unclear payer has a source")
+        for name in ("ruleId", "ruleVersion"):
             self.need_with(name, self.source == ProposalSource.RULE)
+        for name in ("clauseId", "quote"):
+            self.need_with(name, self.source != ProposalSource.NONE)
+
+
+@entity(PRIVATE, key=("caseId",))
+class Draft(Record):
+    """A correction or a change of shares that has begun. It counts from decidedAt on (BR11.15)."""
+
+    caseId: int = a_number(min=1)
+    kind: str = a_choice(DraftKind)
+    basedOn: int = a_number(min=1)  # the number of the proposal, or of the split for shares
+    place: str | None = a_choice([p for p in Place if p is not Place.UNKNOWN], optional=True)
+    placeApartment: int | None = a_number(optional=True, min=1, max=10)
+    fault: str | None = a_choice([f for f in Fault if f is not Fault.UNKNOWN], optional=True)
+    payer: str | None = a_choice([Payer.SHARED, Payer.PRIVATE_OWNER, Payer.COVERED], optional=True)
+    responsibleApartment: int | None = a_number(optional=True, min=1, max=10)
+    shares: tuple[tuple[int, int], ...] | None = a_list(optional=True)
+    reason: str | None = a_long_text(optional=True)
+    lastKey: str = a_text()
+    expiresAt: datetime = a_moment()
+    decidedAt: datetime | None = a_moment(optional=True)
+
+    @property
+    def complete(self) -> bool:
+        """All choices are made; only a reason may still be missing."""
+        if self.kind == DraftKind.SHARES:
+            return self.shares is not None
+        if self.payer is not None:
+            return (self.responsibleApartment is not None) == (self.payer == Payer.PRIVATE_OWNER)
+        placed = (self.placeApartment is not None) == (self.place == Place.INSIDE_APARTMENT)
+        return self.place is not None and placed and self.fault is not None
+
+    def check(self) -> None:
+        chosen = (self.place, self.placeApartment, self.fault, self.payer, self.responsibleApartment)
+        for_shares = self.kind == DraftKind.SHARES
+        self.need(not for_shares or not any(chosen), "a change of shares holds a correction")
+        self.need(for_shares or self.shares is None, "a correction holds shares")
+        self.need(not (self.payer and (self.place or self.fault)), "payer together with place or fault")
+        inside = self.place == Place.INSIDE_APARTMENT
+        self.need(self.placeApartment is None or inside, "placeApartment without its place")
+        private = self.payer == Payer.PRIVATE_OWNER
+        self.need(self.responsibleApartment is None or private, "responsibleApartment without its payer")
+        if self.shares is not None:
+            _check_shares(self)
+        if self.reason is not None:
+            self.need(1 <= len(self.reason) <= MAX_REASON, "reason is empty or too long")
+        self.need(self.complete or (self.reason is None and self.decidedAt is None), "a choice is missing")
+        needs_reason = for_shares or self.payer is not None
+        self.need(not (self.decidedAt and needs_reason) or self.reason is not None, "the reason is missing")
 
 
 @entity(TABLES, key=("splitId",), unique=("priceKey",))
@@ -586,13 +688,11 @@ class Split(Record):
     price: int = a_number(min=1, max=MAX_PRICE)
     shares: tuple[tuple[int, int], ...] = a_list()  # (apartment, agorot)
     exemptions: tuple[tuple[int, str], ...] = a_list(default=())  # (apartment, reason)
-    changeReason: str | None = a_long_text(optional=True)  # U2
+    changeReason: str | None = a_long_text(optional=True)  # filled: the shares were changed by hand
     status: str = a_choice(SplitStatus, default=SplitStatus.SHOWN)
 
     def check(self) -> None:
-        pairs = all(len(share) == 2 and type(share[1]) is int and share[1] >= 0 for share in self.shares)
-        self.need(pairs, "shares has a wrong entry")
-        self.need([share[0] for share in self.shares] == list(range(1, 11)), "shares are not ten apartments")
+        _check_shares(self)
         self.need(sum(share[1] for share in self.shares) == self.price, "shares do not add up to the price")
         named = all(len(e) == 2 and _is_apartment(e[0]) and isinstance(e[1], str) for e in self.exemptions)
         self.need(named, "exemptions has a wrong entry")
@@ -642,6 +742,7 @@ class OutgoingMessage(Record):
             for button in row:
                 fits = len(button) == 2 and all(isinstance(part, str) for part in button)
                 self.need(fits and len(button[1].encode()) <= 64, "buttons has a wrong entry")
+        self.need(sum(len(row) for row in self.buttons) <= MAX_BUTTONS, "too many buttons")
 
 
 # --- Which copy owns the data (added by the code plan, BR11.9) -----------------------------------
@@ -656,7 +757,7 @@ class ServiceInfo(Record):
 
 ENTITIES: tuple[type[Record], ...] = (
     Apartment, Document, Clause, Rule, Resident, TelegramLink, SignInCode, AwaitedInput, HandledMessage,
-    Report, Emergency, Case, Proposal, Split, Charge, CaseEvent, OutgoingMessage,
+    Report, Emergency, Case, Proposal, Draft, Split, Charge, CaseEvent, OutgoingMessage,
 )  # fmt: skip
 
 
@@ -674,6 +775,14 @@ SAFE_KEY = re.compile(r"[A-Za-z0-9:._-]{1,200}")
 
 def report_key(message_key: str) -> str:
     return f"report-{message_key}"
+
+
+def emergency_key(message_key: str) -> str:
+    return f"emergency-{message_key}"
+
+
+def code_key(message_key: str) -> str:
+    return f"code-{message_key}"
 
 
 def proposal_key(case_id: int, number: int) -> str:

@@ -5,6 +5,8 @@ const NOTES = {
   'Safety message': ['safety message', REFUSED],
   'Alert': ['emergency alert', REFUSED],
   'Second alert': ['emergency alert', REFUSED],
+  'Emergency saved now': ['save emergency', 'the service did not confirm it twice'],
+  'Emergency notice': ['emergency notice', REFUSED],
   'Not saved text': ['save message', 'the service did not confirm it twice'],
   'Not saved message': ['not saved message', REFUSED],
   'Second not saved message': ['not saved message', REFUSED],

@@ -157,8 +157,11 @@ def test_a_message_waits_until_the_committee_head_is_set(desk):
 # --- Who may read what ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("kind", [k for k in MessageKind if k not in ("askPlace", "notRegistered", "decision")])
-def test_br10_2_residents_get_only_three_kinds(desk, kind):
+FOR_RESIDENTS = ("askPlace", "notRegistered", "codeSent", "tooManyCodes", "wrongCode", "signedIn", "decision")
+
+
+@pytest.mark.parametrize("kind", [k for k in MessageKind if k not in FOR_RESIDENTS])
+def test_br10_2_br10_7_residents_get_only_the_allowed_kinds(desk, kind):
     with pytest.raises(NotAllowed):
         desk.outbox.to_resident(kind, About("x"), account(1), texts.ask_place())
     assert desk.store.find(OutgoingMessage) == []
@@ -196,15 +199,15 @@ def test_br8_1_the_proposal_shows_everything():
         "Source: rule R05, version 3",
     ):  # fmt: skip
         assert part in text
-    assert buttons == ((("Approve", "approve:1:1"), ("Reject", "reject:1:1")),)
+    assert buttons == ((("Approve", "approve:1:1"), ("Correct", "correct:1:1"), ("Reject", "reject:1:1")),)
 
 
-def test_br8_2_br7_3_an_unclear_proposal_shows_unknown_and_only_reject():
+def test_br8_2_br8_13_br7_3_an_unclear_proposal_shows_unknown_and_no_approve():
     case = next(r for r in MINIMAL if type(r).__name__ == "Case")
     text, buttons = texts.proposal_message(case, replace(REPORT, placeAnswer="no idea"), UNCLEAR, None)
     assert "Place: unknown" in text and "Fault: unknown" in text and "Urgency: unknown" in text
     assert "Source: none, no rule applies" in text
-    assert buttons == ((("Reject", "reject:2:1"),),)
+    assert buttons == ((("Correct", "correct:2:1"), ("Reject", "reject:2:1")),)
 
 
 def test_br8_1_a_long_report_is_shortened_and_marked():
@@ -233,7 +236,10 @@ def test_br9_4_the_shares_show_price_ten_shares_exemptions_and_sum():
     assert "Price: ₪10.00" in text and "Sum: ₪10.00" in text
     assert text.count("\nApartment ") == 10
     assert text.count("(exempt: Ground floor)") == 2
-    assert buttons == ((("Confirm", "confirm:7:2"), ("Change price", "change:7:2"), ("Cancel", "cancelsplit:7:2")),)
+    assert buttons == (
+        (("Confirm", "confirm:7:2"), ("Change price", "change:7:2"), ("Change shares", "shares:7:2")),
+        (("Cancel", "cancelsplit:7:2"),),
+    )
 
 
 def test_waiting_messages_keep_their_time():

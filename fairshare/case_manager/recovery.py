@@ -1,34 +1,33 @@
-"""Completing a case: every step that follows from what is already saved (workflows 6 to 9).
+"""Completing a case: every step that follows from what is already saved (workflows 6 to 9, 15 to 17).
 
 An action saves one thing that makes it count, for example "this proposal is approved". Everything
 that follows is done here, each step only if its result is missing. So the normal way, a repeated
 message and the work after a crash are the same code, and none of them can add anything twice.
+
+Only one thing is left to Progress, because it can need the AI model: finding the payer of a new
+case or of a decided correction.
 """
 
-from dataclasses import replace
-
 from fairshare import texts
-from fairshare.case_manager.files import CaseFile, Parts, open_file
+from fairshare.case_manager.emergencies import Emergencies
+from fairshare.case_manager.files import CaseFile, Parts
+from fairshare.case_manager.joining import Joining
+from fairshare.case_manager.proposals import Proposals
+from fairshare.case_manager.shares import ChangedShares
 from fairshare.logs import log_failure
 from fairshare.model import (
     ActorRole,
-    Case,
+    AwaitedKind,
     CaseState,
     Charge,
+    DraftKind,
     EventAction,
     MessageKind,
     Payer,
-    Proposal,
-    ProposalSource,
     ProposalStatus,
-    ReadingResult,
-    Report,
-    Rule,
     Split,
     SplitStatus,
-    UnclearReason,
     number_of,
-    proposal_key,
 )
 from fairshare.outbox import About
 
@@ -36,33 +35,30 @@ HEAD = ActorRole.COMMITTEE_HEAD
 
 
 class Recovery:
-    def __init__(self, parts: Parts) -> None:
+    def __init__(
+        self,
+        parts: Parts,
+        emergencies: Emergencies,
+        joining: Joining,
+        proposals: Proposals,
+        shares: ChangedShares,
+    ) -> None:
         self._parts = parts
         self._store = parts.store
-
-    def open_case(self, report: Report) -> None:
-        """Workflow 6A. One report opens one case, however often this is asked."""
-        with self._store.one_change():
-            found = self._store.find(Case, originKey=report.reportId)
-            if not found:
-                numbers = [case.caseId for case in self._store.find(Case)]
-                case = Case(
-                    caseId=max(numbers, default=0) + 1,
-                    originKey=report.reportId,
-                    place=report.place,
-                    placeApartment=report.placeApartment,
-                    fault=report.fault,
-                    urgency=report.urgency,
-                    openedAt=self._parts.clock.now(),
-                )
-                found = [self._store.insert_once(case)]
-            file = open_file(self._parts, found[0].caseId)
-            if file:
-                self.complete(file)
+        self._emergencies = emergencies
+        self._joining = joining
+        self._proposals = proposals
+        self._shares = shares
 
     def complete(self, file: CaseFile) -> None:
-        self._link_reports(file)
-        self._propose(file)
+        if file.case.state == CaseState.JOINED:
+            self._joining.finish(file)
+            return
+        self._emergencies.complete(file)
+        self._joining.follow_links(file)
+        if file.is_being_changed:
+            self._shares.apply(file)
+        self._follow_proposal(file)
         self._follow_approval(file)
         self._follow_rejection(file)
         self._follow_prices(file)
@@ -70,56 +66,39 @@ class Recovery:
             file.add_event(EventAction.CLOSED, HEAD)
         self._tell_residents(file)
         self._tell_committee_head(file)
+        if self._is_applied(file):
+            self._parts.waiting.end_change(file.case_id)
+            file.remove_draft()
 
-    # --- Opening ---------------------------------------------------------------------------------
+    def _is_applied(self, file: CaseFile) -> bool:
+        """The decided change of this case has its result."""
+        draft = file.draft
+        if draft is None or draft.decidedAt is None:
+            return False
+        if draft.kind == DraftKind.SHARES:
+            return file.split(draft.basedOn + 1) is not None
+        return file.is_current(draft.basedOn + 1) and file.proposal is not None
 
-    def _link_reports(self, file: CaseFile) -> None:
-        for place, report in enumerate(file.reports):
-            if report.caseId is None:
-                file.reports[place] = self._store.update(replace(report, caseId=file.case_id))
-        file.add_event(EventAction.REPORTED, ActorRole.RESIDENT, at=file.origin.receivedAt)
+    # --- Proposals and decisions -----------------------------------------------------------------
 
-    def _propose(self, file: CaseFile) -> None:
-        if file.case.currentProposalId is None:
-            if not file.proposals:
-                file.proposals.append(self._store.insert_once(self._new_proposal(file)))
+    def _follow_proposal(self, file: CaseFile) -> None:
+        if file.case.currentProposalId is None and file.proposals:
             file.change_case(currentProposalId=file.proposals[0].proposalId)
-        about = file.case.currentProposalId
+        if file.proposal is None:
+            return  # Progress finds the payer
+        if self._is_applied(file) and file.draft and file.draft.kind == DraftKind.CORRECTION:  # BR8.19
+            self._end_money(file)
+        about = file.proposal.proposalId
         file.add_event(EventAction.PROPOSED, ActorRole.SYSTEM, about, proposalId=about)
 
-    def _new_proposal(self, file: CaseFile) -> Proposal:
-        case, report = file.case, file.origin
-        key = proposal_key(case.caseId, 1)
-        found = _unclear_because(report)
-        if found is None:
-            found = self._parts.building.look_up(case.place, case.fault, report.receivedAt)
-        if not isinstance(found, Rule):
-            return Proposal(
-                proposalId=key,
-                caseId=case.caseId,
-                payer=Payer.UNCLEAR,
-                reason=texts.UNCLEAR_REASONS[found],
-                source=ProposalSource.NONE,
-                unclearReason=found,
-            )
-        return Proposal(  # from the rule (BR7.1); a copy, so later versions never change it (BR2.4)
-            proposalId=key,
-            caseId=case.caseId,
-            payer=found.payer,
-            responsibleApartment=case.placeApartment if found.payer == Payer.PRIVATE_OWNER else None,
-            reason=found.reason,
-            source=ProposalSource.RULE,
-            ruleId=found.ruleId,
-            ruleVersion=found.version,
-            clauseId=found.clauseId,
-            quote=self._parts.building.citation(found.clauseId).clause.text,
-        )
-
-    # --- After a decision ------------------------------------------------------------------------
+    def _end_money(self, file: CaseFile) -> None:
+        for split in [s for s in file.splits if s.status == SplitStatus.SHOWN]:
+            file.change_split(split, status=SplitStatus.CANCELLED)
+        self._parts.waiting.end(AwaitedKind.PRICE, case_id=file.case_id)
 
     def _follow_approval(self, file: CaseFile) -> None:
         proposal = file.proposal
-        if proposal is None or proposal.status != ProposalStatus.APPROVED:
+        if proposal is None or proposal.status != ProposalStatus.APPROVED or file.is_being_changed:
             return
         if file.case.state == CaseState.WAITING_FOR_DECISION:
             is_shared = proposal.payer == Payer.SHARED  # BR8.4, BR7.4, BR7.5
@@ -133,8 +112,8 @@ class Recovery:
         proposal = file.proposal
         if proposal and proposal.status == ProposalStatus.CURRENT:
             file.change_proposal(proposal, status=ProposalStatus.REJECTED)
-        for split in [s for s in file.splits if s.status == SplitStatus.SHOWN]:
-            file.change_split(split, status=SplitStatus.CANCELLED)
+        self._end_money(file)
+        file.end_change()
         about = file.case.currentProposalId
         file.add_event(EventAction.REJECTED, HEAD, about, proposalId=about)
 
@@ -142,7 +121,7 @@ class Recovery:
 
     def _follow_prices(self, file: CaseFile) -> None:
         for split in file.splits:
-            file.add_event(EventAction.PRICED, HEAD, split.splitId, splitId=split.splitId)
+            file.add_event(EventAction.PRICED, HEAD, split.splitId, splitId=split.splitId, reason=split.changeReason)
         split = file.open_split
         if split and split.status == SplitStatus.CONFIRMING:
             split = self._finish_confirmation(file, split)
@@ -174,11 +153,13 @@ class Recovery:
     # --- Messages --------------------------------------------------------------------------------
 
     def _tell_residents(self, file: CaseFile) -> None:
-        """One decision message for each case and resident (BR10.1), and nothing before it (BR10.3)."""
-        if file.case.state not in (CaseState.DECIDED, CaseState.CLOSED) or file.proposal is None:
+        """One decision message for each case and resident (BR10.1, now BR10.5), and nothing before
+        it (BR10.3). Who reported after the decision gets none (BR6.3)."""
+        proposal, split = file.proposal, file.open_split
+        if file.case.state not in (CaseState.DECIDED, CaseState.CLOSED) or proposal is None:
             return
-        shares = dict(file.open_split.shares) if file.open_split else {}
-        for resident_id in dict.fromkeys(report.residentId for report in file.reports):
+        shares = dict(split.shares) if split else {}
+        for resident_id in self._reported_in_time(file):
             cause = f"{file.case_id}:{resident_id}"
             if self._parts.outbox.is_prepared(MessageKind.DECISION, cause):
                 continue
@@ -187,10 +168,28 @@ class Recovery:
             if chat is None or apartment is None:
                 log_failure("tell resident", "the resident has no linked account", file.case_id)
                 continue
-            citation = self._parts.building.citation(file.proposal.clauseId or "")
-            text = texts.decision(file.case, file.proposal, citation, shares.get(apartment))
-            about = About(cause, file.case_id, file.proposal.proposalId)
+            citation = self._parts.building.citation(proposal.clauseId) if proposal.clauseId else None
+            by_hand = split is not None and split.changeReason is not None
+            text = texts.decision(file.case, proposal, citation, shares.get(apartment), by_hand)
+            about = About(cause, file.case_id, proposal.proposalId)
             self._parts.outbox.to_resident(MessageKind.DECISION, about, chat, text)
+
+    def _reported_in_time(self, file: CaseFile) -> list[str]:
+        """The residents whose report was on the case before the decision, by the order of the history."""
+        split = file.open_split
+        if split:
+            decided = file.event_id(EventAction.CONFIRMED, split.splitId)
+        else:
+            decided = file.event_id(EventAction.APPROVED, file.case.currentProposalId)
+        history = list(file.events)
+        before = set(history[: history.index(decided)]) if decided in history else set()
+        residents = []
+        for report in file.reports:
+            opened = file.opened_with(report)
+            joined = file.event_id(EventAction.JOINED, report.reportId)
+            if (file.event_id(EventAction.REPORTED) if opened else joined) in before:
+                residents.append(report.residentId)
+        return list(dict.fromkeys(residents))
 
     def _tell_committee_head(self, file: CaseFile) -> None:
         """The message that belongs to the present state, if it was not prepared yet."""
@@ -202,15 +201,16 @@ class Recovery:
             case CaseState.WAITING_FOR_DECISION:
                 if not self._parts.outbox.is_prepared(MessageKind.PROPOSAL, key):
                     citation = self._parts.building.citation(proposal.clauseId) if proposal.clauseId else None
-                    text, buttons = texts.proposal_message(file.case, file.origin, proposal, citation)
+                    notes = self._proposals.lines(file, proposal)
+                    text, buttons = texts.proposal_message(file.case, file.origin, proposal, citation, notes)
                     self._to_head(file, MessageKind.PROPOSAL, key, text, buttons)
             case CaseState.WAITING_FOR_PRICE:
-                if not file.splits:
+                split = file.open_split
+                if split is None:  # once for each proposal; after a cancelled price the press itself asks again
                     text, buttons = texts.waiting_for_price(case_id, number)
                     self._to_head(file, MessageKind.WAITING_FOR_PRICE, key, text, buttons)
-                split = file.open_split
-                if split and split.status == SplitStatus.SHOWN:
-                    text, buttons = texts.show_shares(split)
+                elif split.status == SplitStatus.SHOWN:
+                    text, buttons = texts.show_shares(split, self._shares.changed_by_hand(split))
                     self._to_head(file, MessageKind.SHOW_SHARES, split.splitId, text, buttons)
             case CaseState.DECIDED:
                 text, buttons = texts.case_decided(case_id, proposal, file.open_split)
@@ -224,14 +224,3 @@ class Recovery:
         about = About(cause, file.case_id, file.case.currentProposalId)
         chat = self._parts.identity.committee_head_chat
         self._parts.outbox.to_committee_head(kind, about, chat, text, buttons)
-
-
-def _unclear_because(report: Report) -> UnclearReason | None:
-    """Why no rule can be looked up at all (BR4.6, BR7.2)."""
-    if report.readingResult == ReadingResult.UNAVAILABLE:
-        return UnclearReason.MODEL_UNAVAILABLE
-    if report.readingResult == ReadingResult.NOT_A_FAULT:
-        return UnclearReason.NOT_A_FAULT
-    if "unknown" in (report.place, report.fault):
-        return UnclearReason.PLACE_OR_FAULT_UNKNOWN
-    return None

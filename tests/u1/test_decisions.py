@@ -152,13 +152,13 @@ def test_br8_12_cancelling_the_shares_offers_enter_price_again(world):
     world.shown_shares(ME)
     assert world.press("cancelsplit:1:1") is Result.DONE
     assert (world.splits(), world.case().state) == (["cancelled"], "waitingForPrice")
-    assert world.buttons("waitingForPrice") == ["price:1:1", "reject:1:1"]
+    assert world.buttons("waitingForPrice") == ["price:1:1", "correct:1:1", "reject:1:1"]
     assert world.press("price:1:1") is Result.DONE
 
 
 def test_br8_9_enter_price_on_another_case_ends_the_first_waiting(world):
     world.approved_roof(ME)
-    world.write(account(4), "The roof is leaking")
+    world.write(account(4), "the lobby light is broken")
     world.press("approve:2:1")
     world.press("price:1:1")
     world.press("price:2:1")
@@ -481,7 +481,7 @@ def test_r13_the_timer_completes_a_price_press_that_was_stopped_in_the_middle(wo
     )
     world.store.insert_once(press)
     if saved == "waiting":
-        world.service.router._wait_for(HEAD, "price", case_id=1)
+        world.service.router._waiting.start(HEAD, "price", case_id=1)
     else:
         world.store.update(replace(world.all(Split)[0], status="replaced"))
     asked = len(world.messages("askPrice"))

@@ -35,7 +35,7 @@ def test_ac1_br7_1_a_fitting_rule_gives_the_proposal(world):
     assert (proposal.payer, proposal.ruleId, proposal.source) == ("shared", "R01", "rule")
     assert world.history() == ["reported", "proposed"]
     assert [m.kind for m in world.messages()] == ["proposal"]  # BR10.3: no reply to the resident
-    assert world.buttons("proposal") == ["approve:1:1", "reject:1:1"]
+    assert world.buttons("proposal") == ["approve:1:1", "correct:1:1", "reject:1:1"]
 
 
 def test_br2_4_a_proposal_keeps_the_rule_it_used(world):
@@ -49,6 +49,7 @@ def test_br2_4_a_proposal_keeps_the_rule_it_used(world):
     world.press("approve:1:1")
     assert (before.ruleVersion, before.quote) == (1, clause.text)
     assert world.proposal() == replace(before, status="approved")
+    world.press("reject:1:1")  # otherwise the next report joins this case (BR6.1)
     world.write(OTHER, "The roof is leaking")
     assert (world.proposal(2).ruleVersion, world.proposal(2).payer) == (2, "covered")
 
@@ -87,8 +88,8 @@ def test_ac5_br7_5_the_owner_where_it_started_is_responsible(world):
 def test_br7_2_unclear_goes_to_the_committee_head(world, text, reason):
     world.write(ME, text)
     assert (world.proposal().payer, world.proposal().unclearReason) == ("unclear", reason)
-    assert world.buttons("proposal") == ["reject:1:1"]
-    assert world.press("approve:1:1") is Result.REFUSED  # BR8.2
+    assert world.buttons("proposal") == ["correct:1:1", "reject:1:1"]
+    assert world.press("approve:1:1") is Result.REFUSED  # BR8.2, now BR8.13
     assert world.case().state == "waitingForDecision"
     assert world.messages("askPlace") == [] and world.charges() == {}
 
@@ -181,7 +182,7 @@ def test_br4_4_without_an_answer_the_timer_makes_it_unclear(world):
     world.clock.move(seconds=1)
     world.timer()
     assert world.proposal().unclearReason == "placeOrFaultUnknown"
-    assert world.buttons("proposal") == ["reject:1:1"] and world.awaited() == []
+    assert world.buttons("proposal") == ["correct:1:1", "reject:1:1"] and world.awaited() == []
 
 
 def test_br4_4_right_after_a_start_no_waiting_is_closed(world):
@@ -246,7 +247,7 @@ def test_ac11_br3_1_an_unknown_account_gets_the_fixed_text_only(world):
     for _ in range(2):
         assert world.write(STRANGER, "The roof is leaking", key="tg-1") is Result.REFUSED
     assert [(m.kind, m.recipientChat) for m in world.messages()] == [("notRegistered", STRANGER)]
-    assert "sign-in is not open yet" in world.messages()[0].text
+    assert "Please send your email address" in world.messages()[0].text  # BR3.4
     assert world.reports() == [] and world.reader.asked == []
 
 
@@ -277,7 +278,7 @@ def test_nfr8_two_residents_make_two_reports(world):
     world.write(ME, "The roof is leaking")
     world.write(OTHER, "The roof is leaking")
     assert [r.residentId for r in world.reports()] == ["res-04", "res-07"]
-    assert world.case(2) is not None  # joining is built in U2
+    assert [r.caseId for r in world.reports()] == [1, 1]  # one case since piece 2 (BR6.1)
 
 
 def test_br11_2_a_repeated_report_is_worked_on_once(world):

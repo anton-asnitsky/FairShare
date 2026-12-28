@@ -10,6 +10,7 @@ from fairshare.model import (
     Charge,
     Clause,
     Document,
+    Draft,
     Emergency,
     HandledMessage,
     OutgoingMessage,
@@ -68,8 +69,12 @@ FULL = [
         source="rule", ruleId="R05", ruleVersion=1, clauseId="roof:2:2.1", quote=ODD_TEXT,
         relatedCaseIds=(2, 3), status="approved",
     ),
+    Draft(
+        caseId=1, kind="shares", basedOn=1, shares=SHARES, reason=ODD_TEXT, lastKey="tg-5",
+        expiresAt=ISRAEL_WINTER, decidedAt=NOW,
+    ),
     Split(
-        splitId="s-1-1", caseId=1, sequence=1, priceKey="tg-3", price=1000, shares=SHARES,
+        splitId="s-1-1",caseId=1, sequence=1, priceKey="tg-3", price=1000, shares=SHARES,
         exemptions=((1, "No, use"), (2, "No use")), changeReason="Agreed", status="confirmed",
     ),
     Charge(caseId=1, apartmentNumber=1, splitId="s-1-1", amount=0),
@@ -92,6 +97,7 @@ MINIMAL = [
         status="draft",
     ),
     Resident(residentId="res-02", name="", apartmentNumber=2),
+    SignInCode(codeId="c2", telegramAccount="100000002", codeFingerprint="", issuedAt=NOW, status="valid"),
     AwaitedInput(telegramAccount="100000002", kind="place", reportId="r", askedAt=NOW, expiresAt=NOW),
     HandledMessage(messageKey="tg-9", meaning="notLinked", receivedAt=NOW),
     Report(reportId="report-tg-9", messageKey="tg-9", residentId="res-01", text="", receivedAt=NOW),
@@ -100,7 +106,8 @@ MINIMAL = [
     Proposal(
         proposalId="p-2-1", caseId=2, payer="unclear", reason="", source="none", unclearReason="noRule"
     ),
-    Split(splitId="s-2-1", caseId=2, sequence=1, priceKey="tg-4", price=1000, shares=SHARES),
+    Draft(caseId=2, kind="correction", basedOn=1, lastKey="tg-9", expiresAt=NOW),
+    Split(splitId="s-2-1",caseId=2, sequence=1, priceKey="tg-4", price=1000, shares=SHARES),
     CaseEvent(eventId="2:reported", caseId=2, action="reported", actorRole="resident", occurredAt=NOW),
     OutgoingMessage(
         messageId="askPlace:r", kind="askPlace", audience="resident", recipientChat="1", text="",

@@ -17,6 +17,16 @@ x-service: &service
     FAIRSHARE_DATA_DIR: /data
     GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     FAIRSHARE_GEMINI_MODEL: ${FAIRSHARE_GEMINI_MODEL:-gemini-3.5-flash-lite}
+    FAIRSHARE_GEMINI_LARGER_MODEL: ${FAIRSHARE_GEMINI_LARGER_MODEL:-gemini-3.5-flash-lite}
+    # Not refused here when it is missing: a running copy of piece 1 must still be able to stop.
+    # The service itself does not start without it.
+    FAIRSHARE_FINGERPRINT_KEY: ${FAIRSHARE_FINGERPRINT_KEY:-}
+    # No default: with a bot that was used before, a forgotten number would let old buttons reach new cases.
+    FAIRSHARE_FIRST_CASE_NUMBER: ${FAIRSHARE_FIRST_CASE_NUMBER:-}
+    FAIRSHARE_ADDRESSES_FILE: ${FAIRSHARE_ADDRESSES_FILE:-/private/addresses.json}
+    GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+    GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+    FAIRSHARE_GOOGLE_SIGNIN_FILE: ${FAIRSHARE_GOOGLE_SIGNIN_FILE:-/data/google-signin.json}
   depends_on:
     nocodb:
       condition: service_healthy

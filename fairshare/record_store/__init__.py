@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from fairshare.model import SCHEMA_VERSION, Record, ServiceInfo, StoreName
 from fairshare.record_store.base import (
+    OTHER_VERSION,
     Conflict,
     DamagedData,
     OutcomeUnknown,
@@ -77,7 +78,7 @@ def claim(tables: Store, owner_id: str) -> None:
     if found is None or found.ownerId != owner_id:
         raise WrongTables("The tables belong to another copy of FairShare.")
     if found.schemaVersion != SCHEMA_VERSION:
-        raise WrongTables("The tables belong to another version of FairShare.")
+        raise WrongTables(OTHER_VERSION)
 
 
 @contextmanager

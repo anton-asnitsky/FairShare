@@ -52,12 +52,17 @@ def backup(store: RecordStore, path: Path) -> dict[str, Any]:
 def restore(store: RecordStore, path: Path) -> dict[str, Any]:
     try:
         content = json.loads(path.read_text(encoding="utf-8"))
+        version = content["schemaVersion"]
+        # Before the tables: a backup of piece 1 is complete, but it belongs to other tables.
+        if version != SCHEMA_VERSION:
+            raise BackupProblem(
+                "This backup was made by another version of FairShare and cannot be restored here. "
+                "A backup of piece 1 fits only piece 1 (see docs/running-fairshare.md)."
+            )
         rows = {entity: content["tables"][entity.__name__] for entity in ENTITIES}
-        expected, version = content["summary"], content["schemaVersion"]
+        expected = content["summary"]
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise BackupProblem("This file is not a complete backup.") from error
-    if version != SCHEMA_VERSION:
-        raise BackupProblem("This backup belongs to another version of FairShare.")
     records = [from_row(entity, row) for entity in ENTITIES for row in rows[entity]]
     with store.one_change():
         filled = [name for name, count in summary(store)["records"].items() if count]

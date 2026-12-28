@@ -13,8 +13,9 @@ const privately = (content, chat = { id: 11, type: 'private' }) => ({
 const press = (data, chat = { id: 11, type: 'private' }) => ({
   update_id: 8, callback_query: { id: 'cb', from: { id: 11 }, data, message: { chat } },
 });
+// Saving an emergency works here; its failures are tested in tests/u2.
 const answering = (answers) => (path) => {
-  const answer = answers[path];
+  const answer = { '/emergency': { result: 'done' }, ...answers }[path];
   if (answer instanceof Error) throw answer;
   return Array.isArray(answer) ? answer.shift() : answer;
 };
@@ -85,18 +86,18 @@ test('BR5.2 taking out a harmless phrase never makes a new emergency', () => {
 
 test('AC13 BR5.1 BR5.3 BR5.4 an emergency gives the safety message first, then the alert', () => {
   const seen = run(privately({ text: 'I smell gas <now>' }), { '/sender': { signedIn: true, apartment: 4 } });
-  assert.deepEqual(seen.steps, ['Safety message', '/sender', 'Alert']); // never sent on as a report or a price
+  assert.deepEqual(seen.steps, ['Safety message', '/sender', 'Alert', '/emergency']); // never sent on as a report or a price
   const [safety, alert] = seen.sent;
   assert.equal(safety.chat, '11');
   assert.match(safety.text, /^To the sender\n.*call the emergency services/s);
   assert.equal(alert.chat, 'head-chat');
-  assert.match(alert.text, /^To the committee head\n.*From: apartment 4\n.*not saved as a case.*I smell gas &lt;now&gt;$/s);
+  assert.match(alert.text, /^To the committee head\n.*No case is open yet.*From: apartment 4\n\nI smell gas &lt;now&gt;$/s);
   assert.equal(seen.calls[0].timeout, 3000);
 });
 
 test('BR5.1 a photo caption is checked too', () => {
   const update = privately({ photo: [{}], caption: 'Smoke here' });
-  assert.deepEqual(run(update).steps, ['Safety message', '/sender', 'Alert']);
+  assert.deepEqual(run(update).steps, ['Safety message', '/sender', 'Alert', '/emergency']);
 });
 
 test('BR5.4 the alert goes out whatever the service says', () => {
@@ -121,7 +122,7 @@ test('BR5.4 each part of a long alert is tried again on its own, and none is sen
       if (text.includes(failing) && (tries += 1) < 3) throw new Error('offline');
     });
     assert.equal(tries, 3, failing);
-    assert.deepEqual(seen.steps, ['Safety message', '/sender', 'Alert', 'Second alert'], failing);
+    assert.deepEqual(seen.steps, ['Safety message', '/sender', 'Alert', 'Second alert', '/emergency'], failing);
   }
 });
 
@@ -129,7 +130,7 @@ test('BR5.4 the second part goes out before the failure of the first is logged',
   const seen = run(privately({ text: LONG }), {}, ({ text }) => {
     if (text.includes('EMERGENCY MESSAGE')) throw new Error('offline');
   });
-  assert.deepEqual(seen.steps, ['Safety message', '/sender', 'Second alert', 'Write log']);
+  assert.deepEqual(seen.steps, ['Safety message', '/sender', 'Second alert', '/emergency', 'Write log']);
   assert.deepEqual(seen.log.map((line) => line.step), ['emergency alert']);
 });
 

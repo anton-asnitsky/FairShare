@@ -24,12 +24,14 @@ function parts(text, room) {
 /**
  * One message, and the rest of a long text for a second one. The heading names the reader (BR8.8).
  * They are two fields of one item, because n8n would try two items again only together.
+ * `longHeading` replaces the heading if the text needs a second message.
  */
-function withHeading(heading, next, text) {
-  const room = LIMIT - heading.length;
-  const [first, second, third] = parts(asData(text), room);
-  const json = { message: plain(`${heading}\n${first}`) };
-  if (second === undefined) return [{ json }];
+function withHeading(heading, next, text, longHeading = heading) {
+  const shown = asData(text);
+  if (shown.length <= LIMIT - heading.length) return [{ json: { message: plain(`${heading}\n${shown}`) } }];
+  const room = LIMIT - longHeading.length;
+  const [first, second, third] = parts(shown, room);
+  const json = { message: plain(`${longHeading}\n${first}`) };
   const SHORTENED = ' ... (shortened)';
   const rest = third === undefined ? second : parts(second, room - SHORTENED.length)[0] + SHORTENED;
   return [{ json: { ...json, rest: plain(`${next}\n${rest}`) } }];

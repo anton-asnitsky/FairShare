@@ -11,6 +11,8 @@ const SCRIPT = fileURLToPath(new URL('../../../scripts/check-leaks.mjs', import.
 // Put together here, so that this file does not look like a leak itself.
 const TOKEN = ['123456789', 'A'.repeat(35)].join(':');
 const KEY = `AI${'za'}${'b'.repeat(35)}`;
+const GOOGLE_CLIENT = `12345678-${'c'.repeat(32)}.apps.${'googleusercontent'}.com`;
+const GOOGLE_SECRET = `GOC${'SPX-'}${'d'.repeat(28)}`;
 const ADDRESS = ['someone', 'mail.test'].join('@');
 
 function inProject(files, work) {
@@ -67,6 +69,23 @@ test('NFR4 the real values of this PC are found anywhere', () => {
     assert.ok(text.includes('a.txt:1: a private value') && text.includes('aidlc/b.md:1: a private value'));
     assert.ok(text.includes('d.txt:1: a private value') && !text.includes('c.txt'));
     assert.equal(check('--patterns-only').status, 0);
+  });
+});
+
+test('NFR4 a Google sign-in value and a resident address are found, and never shown', () => {
+  const files = {
+    '.env': 'GMAIL_CLIENT_ID=invented-client-7\n',
+    'private/addresses.json': `{"res-01": "${ADDRESS}"}`,
+    'aidlc/a.md': `Written to ${ADDRESS.toUpperCase()}`, 'aidlc/b.md': GOOGLE_CLIENT, 'aidlc/c.md': GOOGLE_SECRET,
+    'aidlc/d.md': 'invented-client-7', 'addresses.json': '{}',
+  };
+  inProject(files, ({ check }) => {
+    const { status, text } = check();
+    assert.equal(status, 1);
+    for (const place of ['a.md:1: a private value', 'b.md:1: Google sign-in', 'c.md:1: Google sign-in', 'd.md:1: a private value', '\naddresses.json: a private file']) {
+      assert.ok(`\n${text}`.includes(place), place);
+    }
+    for (const value of [GOOGLE_CLIENT, GOOGLE_SECRET, ADDRESS, ADDRESS.toUpperCase()]) assert.ok(!text.includes(value));
   });
 });
 

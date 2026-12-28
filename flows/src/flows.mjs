@@ -10,16 +10,33 @@ Ambulance: 101
 Police: 100
 If you are stuck in the lift, press the alarm button and stay calm.
 The committee head gets your message too.`;
+const EMERGENCY_NOT_SAVED = `To the committee head
+The last emergency message is not saved yet. The button "Open a case" still works.`;
+// Without the alert there is no button either.
+const EMERGENCY_LOST = `To the committee head
+An emergency message arrived, but its alert could not be sent, and it is not saved. Ask the residents now what happened, then report the fault yourself.`;
 
 const submit = () =>
   n.callService(
     'POST',
     '/submit',
     8000,
-    `(({ route, messageKey, account, receivedAt, text, button }) =>
-      ({ messageKey, kind: route, account, receivedAt, ...(route === 'text' ? { text } : { button }) }))(${SENT})`,
+    `(({ route, messageKey, account, receivedAt, text, button, alertText }) =>
+      ({ messageKey, kind: route, account, receivedAt, ...(route === 'text' ? { text } : { button, alertText }) }))(${SENT})`,
   );
-const isSaved = (name) => n.onlyIf(name, "['done', 'more_work', 'ignored', 'refused'].includes($json.result)");
+const saveEmergency = () =>
+  n.callService(
+    'POST',
+    '/emergency',
+    8000,
+    `(({ messageKey, account, receivedAt, text }) =>
+      ({ messageKey, account, receivedAt, text, alertedAt: $('Alert result').first().json.alertedAt }))(${SENT})`,
+  );
+
+// One step for each number of buttons, because n8n takes no list of buttons.
+const COUNTS = Array.from({ length: 13 }, (_, count) => String(count));
+const sendStep = (count) => (count === '0' ? 'Send' : `Send ${count}`);
+const isSaved =(name) => n.onlyIf(name, "['done', 'more_work', 'ignored', 'refused'].includes($json.result)");
 
 export const flows = (serviceUrl) => ({
   messages: {
@@ -29,15 +46,37 @@ export const flows = (serviceUrl) => ({
     Kind: [n.choose('$json.route', ['emergency', 'button', 'text']), [['Safety message'], ['Answer button'], ['Submit']]],
 
     // Workflow 2: the safety message goes out before any call to another part (BR5.3).
+    // It is the only text to a resident that does not come from the service (BR10.7).
     'Safety message': [n.safetyMessage(SAFETY), [['Sender'], ['Sender', 'Note failure']]],
     Sender: [n.callService('POST', '/sender', 3000, `{ account: ${SENT}.account }`), [['Alert text']]],
     'Alert text': [n.runCode('alert-text'), [['Alert']]],
     // The second part of a long alert is sent whatever happened to the first, and before anything is logged.
-    Alert: [n.tellHead(), [['Long alert'], ['Long alert', 'Note failure']]],
-    'Long alert': [n.onlyIf('long alert', "$('Alert text').first().json.rest !== undefined"), [['Second alert'], []]],
-    'Second alert': [n.tellHead("={{ $('Alert text').first().json.rest }}"), [[], ['Note failure']]],
+    // The first part has the button "Open a case" (BR5.7, BR5.9).
+    Alert: [n.tellHead(undefined, 1), [['Alert result'], ['Alert result', 'Note failure']]],
+    'Alert result': [n.runCode('alert-result'), [['Long alert']]],
+    'Long alert': [
+      n.onlyIf('long alert', "$('Alert text').first().json.rest !== undefined"),
+      [['Second alert'], ['Save emergency']],
+    ],
+    'Second alert': [
+      n.tellHead("={{ $('Alert text').first().json.rest }}"),
+      [['Save emergency'], ['Save emergency', 'Note failure']],
+    ],
+
+    // Workflow 13: saved after the alert, whatever happened to it. One more try with the same key (BR5.6).
+    'Save emergency': [saveEmergency(), [['Emergency saved']]],
+    'Emergency saved': [n.onlyIf('emergency saved', "$json.result === 'done'"), [[], ['Save emergency again']]],
+    'Save emergency again': [saveEmergency(), [['Emergency saved now']]],
+    'Emergency saved now': [
+      n.onlyIf('emergency saved now', "$json.result === 'done'"),
+      [[], ['Emergency notice', 'Note failure']],
+    ],
+    'Emergency notice': [n.tellHead(
+      `={{ $('Alert result').first().json.alertedAt ? ${JSON.stringify(EMERGENCY_NOT_SAVED)} : ${JSON.stringify(EMERGENCY_LOST)} }}`,
+    ), [[], ['Note failure']]],
 
     // Workflow 1, steps 4 to 6: save first, then read. One more try with the same key.
+    // A button press can need more work too: a correction, or a text that belongs to it.
     'Answer button': [n.answerButton(), [['Submit']]],
     Submit: [submit(), [['Saved']]],
     Saved: [isSaved('saved'), [['More work'], ['Submit again']]],
@@ -71,11 +110,11 @@ export const flows = (serviceUrl) => ({
     Collected: [n.onlyIf('collected', 'Array.isArray($json.messages)'), [['Messages'], ['No list']]],
     'No list': [n.stop('The service gave no list of messages'), []],
     Messages: [n.runCode('messages'), [['Buttons']]],
-    Buttons: [n.choose('$json.count', ['0', '1', '2', '3']), [['Send'], ['Send 1'], ['Send 2'], ['Send 3']]],
-    Send: [n.deliverMessage(0), [['Delivery result']]],
-    'Send 1': [n.deliverMessage(1), [['Delivery result']]],
-    'Send 2': [n.deliverMessage(2), [['Delivery result']]],
-    'Send 3': [n.deliverMessage(3), [['Delivery result']]],
+    // More than 12 buttons take the last way: not sent, but reported, so that the next messages still go out.
+    Buttons: [n.choose('$json.count', COUNTS, 'too many'), [...COUNTS.map((count) => [sendStep(count)]), ['Delivery result']]],
+    ...Object.fromEntries(
+      COUNTS.map((count) => [sendStep(count), [n.deliverMessage(Number(count)), [['Delivery result']]]]),
+    ),
     'Delivery result': [n.runCode('delivery-result', true), [['Report delivery']]],
     'Report delivery': [
       n.callService('POST', '/delivery', 8000, '{ id: $json.id, outcome: $json.outcome }'),

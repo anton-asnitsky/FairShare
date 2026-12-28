@@ -307,9 +307,14 @@ def test_r15_a_judgement_made_meanwhile_wins():
     assert [(c.place, c.fault) for c in world.all(Case)] == [("lobby", "brokenLight")]
 
 
+DIFFERENT = ("The roof is leaking", "the lobby light is broken", "The lift doors open slowly")  # no joining (BR6.1)
+
+
 def test_nfr8_reports_at_once_get_their_own_case_numbers():
     world = new_world()
-    calls = [lambda n=n: world.write(account(n), "The roof is leaking", key=f"tg-{n}") for n in range(1, 11)]
+    for n in range(1, 11):
+        world.reader.answers[f"A pipe burst in apartment {n}"] = reading("insideApartment", "burstPipe", n)
+    calls = [lambda n=n: world.write(account(n), f"A pipe burst in apartment {n}", key=f"tg-{n}") for n in range(1, 11)]
     at_once(*calls)
     assert sorted(c.caseId for c in world.all(Case)) == list(range(1, 11))
     assert {h.result for h in world.all(HandledMessage)} == {"done"}
@@ -317,8 +322,8 @@ def test_nfr8_reports_at_once_get_their_own_case_numbers():
 
 def test_br11_3_the_timer_lets_others_in_between_two_cases():
     world = new_world()
-    for number in (4, 5):
-        world.write(account(number), "The roof is leaking")
+    for content in DIFFERENT[:2]:
+        world.write(ME, content)
     recovery, seen = world.service.router._cases.recovery, []
     complete = recovery.complete
 
@@ -345,8 +350,8 @@ def test_br11_3_the_timer_lets_others_in_between_two_cases():
 
 def test_br11_4_a_finished_case_is_left_alone_after_a_pass_that_found_nothing():
     world = new_world()
-    for number in (4, 5, 6):
-        world.write(account(number), "The roof is leaking")
+    for content in DIFFERENT:
+        world.write(ME, content)
     world.press("reject:1:1")
     world.press("reject:2:1")
     event = next(iter(world.store.tables.tables["CaseEvent"]))
@@ -363,7 +368,7 @@ def test_br11_4_a_finished_case_is_left_alone_after_a_pass_that_found_nothing():
 def test_br11_4_one_broken_case_does_not_stop_the_others(capture_logs):
     world = new_world()
     world.write(ME, "The roof is leaking")
-    world.submit(account(5), "The roof is leaking", key="b")
+    world.submit(account(5), "the lobby light is broken", key="b")
     proposals = world.store.tables.tables["Proposal"]
     next(iter(proposals.values()))["payer"] = "nobody"  # damaged by hand
     world.clock.move(minutes=2)

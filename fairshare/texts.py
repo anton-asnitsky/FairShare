@@ -5,20 +5,26 @@ invisible breaks so that Telegram makes no links or commands of it (BR4.10).
 """
 
 import re
+from collections.abc import Collection, Sequence
+from datetime import date
 
 from fairshare.building_records import Citation
-from fairshare.cost_splitter import format_money
+from fairshare.cost_splitter import LineProblem, format_money
 from fairshare.model import (
+    MAX_REASON,
     AnswerMeaning,
     Audience,
     ButtonAction,
     Case,
     CaseState,
+    Emergency,
+    Fault,
     Payer,
     Place,
     Proposal,
     ProposalSource,
     Report,
+    RuleStatus,
     Split,
     SplitStatus,
     UnclearReason,
@@ -28,6 +34,7 @@ from fairshare.model import (
 LIMIT = 4000  # Telegram allows 4096 UTF-16 units
 SHORTENED = " ... (shortened)"
 BREAK = "\u200b"
+TURNS_TEXT = re.compile("[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]")  # signs that change the direction of text
 
 HEADERS = {
     Audience.RESIDENT: "To the resident",
@@ -40,6 +47,18 @@ UNCLEAR_REASONS = {
     UnclearReason.PLACE_OR_FAULT_UNKNOWN: "The place or the fault is not known.",
     UnclearReason.NOT_A_FAULT: "The text does not describe a fault.",
     UnclearReason.MODEL_UNAVAILABLE: "The text could not be read.",
+    UnclearReason.NO_DOCUMENT: "No rule fits, and no document covers this fault.",
+    UnclearReason.SUGGESTION_REJECTED: "No rule fits, and the suggestion could not be checked.",
+    UnclearReason.SUGGESTION_UNAVAILABLE: "No rule fits, and the model was not available.",
+}
+
+# Our own words, for a checked suggestion whose reason cannot be shown.
+SUGGESTION_REASON = "No rule fits. The AI model found this clause, which may say who pays."
+NOTHING_DECIDED = "Nothing is decided until you choose."
+
+UNUSED_RULES = {  # BR7.11
+    RuleStatus.NEEDS_REVIEW: "A rule for this fault is waiting for review and was not used.",
+    RuleStatus.DRAFT: "A rule for this fault is only a draft and was not used.",
 }
 
 PAYERS = {
@@ -48,6 +67,18 @@ PAYERS = {
     Payer.COVERED: "covered by a contract or warranty",
     Payer.UNCLEAR: "unclear",
 }
+
+SOURCES = {
+    ProposalSource.AI_SUGGESTION: "Source: AI suggestion, not a rule. Please check the clause.",
+    ProposalSource.NONE: "Source: none, no rule applies",
+}
+YOUR_CHOICE = "Source: your choice"
+ALL_TAKE_PART = (
+    "All ten apartments take part. If the clause says otherwise, change the shares after entering the price."
+)
+
+KEEP = "keep"  # the choice of a button that leaves the present value
+BUTTONS_IN_A_ROW = 3
 
 Buttons = tuple[tuple[tuple[str, str], ...], ...]
 
@@ -59,19 +90,37 @@ def _to(audience: Audience, *lines: str) -> str:
     return "\n".join((HEADERS[audience], *lines))
 
 
-def _words(value: str) -> str:
+def words(value: str) -> str:
     """insideApartment becomes "inside apartment"."""
     return re.sub(r"(?<=[a-z])([A-Z])", lambda m: f" {m[1].lower()}", value)
 
 
-def _place(place: str, apartment: int | None) -> str:
-    return f"inside apartment {apartment}" if place == Place.INSIDE_APARTMENT else _words(place)
+def place(value: str, apartment: int | None) -> str:
+    return f"inside apartment {apartment}" if value == Place.INSIDE_APARTMENT else words(value)
+
+
+def payer(value: str, apartment: int | None = None) -> str:
+    return f"the owner of apartment {apartment}" if value == Payer.PRIVATE_OWNER else PAYERS[Payer(value)]
+
+
+def changed(what: str, old: str, new: str) -> str:
+    return f"{what}: {old}, now {new}"
+
+
+def other_case(case_id: int) -> str:
+    return f"case {case_id}"
 
 
 def as_data(text: str) -> str:
     """The text without links, commands or names that Telegram would make clickable."""
     text = re.sub(r"(?<=\w)([.:@])(?=[\w/])", rf"\1{BREAK}", text)
     return re.sub(r"(?<!\w)([/@#$])(?=\w)", rf"\1{BREAK}", text)
+
+
+def reported_words(text: str) -> str:
+    """A resident's text in one line, inside our quotation marks. With line breaks it could imitate our own lines."""
+    text = " ".join(TURNS_TEXT.sub("", text).split())
+    return as_data(re.sub('["\u201c\u201d\u201e\u201f\u00ab\u00bb]', "'", text))
 
 
 def units(text: str) -> int:
@@ -86,9 +135,15 @@ def shorten(text: str, room: int) -> str:
     return cut.decode("utf-16-le", errors="ignore") + SHORTENED
 
 
-def button(label: str, action: ButtonAction, case_id: int, number: int | None = None) -> tuple[str, str]:
-    value = f"{action}:{case_id}" + ("" if number is None else f":{number}")
-    return (label, value)
+def button(
+    label: str, action: ButtonAction, case_id: int, number: int | None = None, choice: str | int | None = None
+) -> tuple[str, str]:
+    return (label, ":".join(str(part) for part in (action, case_id, number, choice) if part is not None))
+
+
+def _in_rows(buttons: Sequence[tuple[str, str]]) -> Buttons:
+    """Rows of up to three, as the flows send them (E5)."""
+    return tuple(tuple(buttons[at : at + BUTTONS_IN_A_ROW]) for at in range(0, len(buttons), BUTTONS_IN_A_ROW))
 
 
 # --- To a resident -------------------------------------------------------------------------------
@@ -102,25 +157,61 @@ def ask_place() -> str:
     )
 
 
+# Fixed texts of the sign-in. None of them shows whether an address is known (BR3.4 to BR3.8).
+
+
 def not_registered() -> str:
-    return _to(Audience.RESIDENT, "Please sign in; sign-in is not open yet.")
+    return _to(Audience.RESIDENT, "You are not signed in. Please send your email address.")
 
 
-def decision(case: Case, proposal: Proposal, citation: Citation, share: int | None) -> str:
-    """Only the reader's own share; no names, numbers of apartments or report texts (BR10.4)."""
+def code_sent() -> str:
+    return _to(
+        Audience.RESIDENT,
+        "If this address is registered, a code was sent.",
+        "Please type its 6 digits here within 10 minutes.",
+    )
+
+
+def too_many_codes() -> str:
+    return _to(Audience.RESIDENT, "Too many tries. Please send your email address again later.")
+
+
+def wrong_code() -> str:
+    return _to(Audience.RESIDENT, "This code is wrong or no longer valid. Send your email address to get a new one.")
+
+
+def signed_in() -> str:
+    return _to(Audience.RESIDENT, "You are signed in. To report a fault, write what is broken and where.")
+
+
+def decision(
+    case: Case, proposal: Proposal, citation: Citation | None, share: int | None, shares_by_hand: bool = False
+) -> str:
+    """Only the reader's own share; no names, numbers of apartments or report texts (BR10.4). A payer
+    or shares chosen by hand are named as such, but never with the typed reason (BR10.6)."""
     inside = case.place == Place.INSIDE_APARTMENT
     lines = [
         "The committee decided about the fault that you reported.",
-        f"Place: {'inside an apartment' if inside else _words(case.place)}",
-        f"Fault: {_words(case.fault)}",
+        f"Place: {'inside an apartment' if inside else words(case.place)}",
+        f"Fault: {words(case.fault)}",
     ]
+    by_hand = proposal.source == ProposalSource.NONE
     if proposal.payer == Payer.SHARED:
-        lines.append("Decision: the cost is shared by floor area.")
+        how = "" if shares_by_hand else " by floor area"
+        lines.append(f"{'The committee decided that' if by_hand else 'Decision:'} the cost is shared{how}.")
     elif proposal.payer == Payer.COVERED:
-        lines.append("Decision: the repair is covered by a contract or warranty.")
+        covered = "is covered by a contract or warranty."
+        lines.append(f"The committee decided that the cost {covered}" if by_hand else f"Decision: the repair {covered}")
+    elif by_hand:
+        lines.append(
+            "The committee decided that the cost is paid by the owner of the apartment where the fault started."
+        )
     else:
         lines.append("Decision: the owner of the apartment where the fault started is responsible.")
-    lines.append(f'{citation.label}: "{proposal.quote}"')
+    if shares_by_hand:
+        lines.append("The committee set the shares.")
+    if citation:
+        lines.append(f'{citation.label}: "{proposal.quote}"')
     lines.append("No share is charged." if share is None else f"Your share: {format_money(share)}")
     return _to(Audience.RESIDENT, *lines)
 
@@ -128,55 +219,99 @@ def decision(case: Case, proposal: Proposal, citation: Citation, share: int | No
 # --- To the committee head -----------------------------------------------------------------------
 
 
-def proposal_message(case: Case, report: Report, proposal: Proposal, citation: Citation | None) -> tuple[str, Buttons]:
+def proposal_message(
+    case: Case, origin: Report | Emergency, proposal: Proposal, citation: Citation | None, notes: Sequence[str] = ()
+) -> tuple[str, Buttons]:
     """Everything needed to decide (BR8.1). Only the report texts are shortened if it is too long."""
-    answer = report.placeAnswer if report.answerMeaning != AnswerMeaning.NEW_REPORT else None
-    texts = [as_data(report.text), as_data(answer or "")]
-    room = LIMIT - units(_proposal_text(case, ["", ""], answer is not None, proposal, citation))
-    if units(texts[0]) + units(texts[1]) > room:
-        texts[1] = shorten(texts[1], room // 2)
-        texts[0] = shorten(texts[0], room - units(texts[1]))
-    text = _proposal_text(case, texts, answer is not None, proposal, citation)
+    reported = _reported(origin)
+    empty = [(label, "") for label, _ in reported]
+    room = LIMIT - units(_proposal_text(case, empty, proposal, citation, notes))
+    reported = _shortened(reported, room)
+    text = _proposal_text(case, reported, proposal, citation, notes)
     number = number_of(proposal.proposalId)
-    reject = button("Reject", ButtonAction.REJECT, case.caseId, number)
-    if proposal.payer == Payer.UNCLEAR:  # BR8.2
-        return text, ((reject,),)
-    return text, ((button("Approve", ButtonAction.APPROVE, case.caseId, number), reject),)
+    buttons = [
+        button("Correct", ButtonAction.CORRECT, case.caseId, number),
+        button("Reject", ButtonAction.REJECT, case.caseId, number),
+    ]
+    if proposal.payer != Payer.UNCLEAR:  # BR8.2, now BR8.13
+        buttons.insert(0, button("Approve", ButtonAction.APPROVE, case.caseId, number))
+    return text, (tuple(buttons),)
+
+
+def _reported(origin: Report | Emergency) -> list[tuple[str, str]]:
+    """What was written, with its label."""
+    if isinstance(origin, Emergency):
+        return [("Emergency message", reported_words(origin.text))]
+    texts = [("Report", reported_words(origin.text))]
+    if origin.placeAnswer is not None and origin.answerMeaning != AnswerMeaning.NEW_REPORT:
+        texts.append(('Answer to "Where is it?"', reported_words(origin.placeAnswer)))
+    return texts
+
+
+def _shortened(reported: list[tuple[str, str]], room: int) -> list[tuple[str, str]]:
+    if sum(units(text) for _, text in reported) <= room:
+        return reported
+    label, first = reported[0]
+    rest = [(name, shorten(text, room // 2)) for name, text in reported[1:]]
+    return [(label, shorten(first, room - sum(units(text) for _, text in rest))), *rest]
 
 
 def _proposal_text(
-    case: Case, texts: list[str], has_answer: bool, proposal: Proposal, citation: Citation | None
+    case: Case,
+    reported: list[tuple[str, str]],
+    proposal: Proposal,
+    citation: Citation | None,
+    notes: Sequence[str],
 ) -> str:
+    by_hand = proposal.source == ProposalSource.NONE and proposal.payer != Payer.UNCLEAR
+    by_model = proposal.source == ProposalSource.AI_SUGGESTION
     lines = [
         f"Case {case.caseId}: please decide",
-        f"Place: {_place(case.place, case.placeApartment)}",
-        f"Fault: {_words(case.fault)}",
+        f"Place: {place(case.place, case.placeApartment)}",
+        f"Fault: {words(case.fault)}",
         f"Urgency: {case.urgency}",
-        f'Report: "{texts[0]}"',
+        *(f'{label}: "{text}"' for label, text in reported),
+        f"Payer: {PAYERS[Payer(proposal.payer)]}",
     ]
-    if has_answer:
-        lines.append(f'Answer to "Where is it?": "{texts[1]}"')
-    lines.append(f"Payer: {PAYERS[Payer(proposal.payer)]}")
     if proposal.responsibleApartment is not None:
         lines.append(f"Responsible: the owner of apartment {proposal.responsibleApartment}")
-    lines.append(f"Reason: {proposal.reason}")
+    if by_model and proposal.reason != SUGGESTION_REASON:  # words of the model, so marked as such
+        lines.append(f'The AI model\'s reason: "{as_data(proposal.reason)}"')
+    else:
+        lines.append(f"Reason: {as_data(proposal.reason) if by_hand else proposal.reason}")
     if citation:
         lines.append(f'{citation.label}: "{proposal.quote}"')
-    if proposal.source == ProposalSource.RULE:  # BR7.3
+    if proposal.source == ProposalSource.RULE:  # BR7.3, now BR7.10
         lines.append(f"Source: rule {proposal.ruleId}, version {proposal.ruleVersion}")
     else:
-        lines.append("Source: none, no rule applies")
+        lines.append(YOUR_CHOICE if by_hand else SOURCES[ProposalSource(proposal.source)])
+    if by_model:
+        lines.append(NOTHING_DECIDED)
+    if proposal.payer == Payer.SHARED and proposal.source != ProposalSource.RULE:  # BR7.12
+        lines.append(ALL_TAKE_PART)
+    lines.extend(notes)
     if proposal.payer == Payer.UNCLEAR:
-        lines.append("This case cannot be approved, only rejected.")
+        lines.append("This case cannot be approved like this. Press Correct to choose, or Reject.")
     return _to(Audience.COMMITTEE_HEAD, *lines)
 
 
-def ask_price(case_id: int, number: int) -> tuple[str, Buttons]:
-    text = _to(
-        Audience.COMMITTEE_HEAD,
-        f"Case {case_id}: please type the price in shekels, for example 4400 or 4,400.50.",
-        "Your next text within 30 minutes is the price.",
-    )
+def related(case_id: int) -> str:
+    return f"Related: case {case_id}, same place, another fault."
+
+
+def closed_recently(case_id: int, state: str, day: date) -> str:
+    return f"Closed recently: case {case_id}, same place and fault, {state} on {day.day} {day:%B}."
+
+
+def possible_duplicate(case_id: int, apartment: int) -> str:
+    return f"Possible duplicate: case {case_id}, the same fault in apartment {apartment}."
+
+
+def ask_price(case_id: int, number: int, drops_changes: bool = False) -> tuple[str, Buttons]:
+    lines = [f"Case {case_id}: please type the price in shekels, for example 4400 or 4,400.50."]
+    if drops_changes:  # BR9.12
+        lines.append("All shares are calculated afresh, so the shares that you changed by hand are dropped.")
+    text = _to(Audience.COMMITTEE_HEAD, *lines, "Your next text within 30 minutes is the price.")
     return text, ((button("Cancel", ButtonAction.CANCEL_PRICE, case_id, number),),)
 
 
@@ -197,25 +332,210 @@ def waiting_for_price(case_id: int, number: int) -> tuple[str, Buttons]:
     )
     buttons = (
         button("Enter price", ButtonAction.PRICE, case_id, number),
+        button("Correct", ButtonAction.CORRECT, case_id, number),
         button("Reject", ButtonAction.REJECT, case_id, number),
     )
     return text, (buttons,)
 
 
-def show_shares(split: Split) -> tuple[str, Buttons]:
+def show_shares(split: Split, by_hand: Collection[int] = ()) -> tuple[str, Buttons]:
+    """All ten shares (BR9.12, before BR9.4). `by_hand`: the apartments whose share was changed (BR9.10)."""
     exempt = dict(split.exemptions)
     lines = [f"Case {split.caseId}: please check the shares", f"Price: {format_money(split.price)}"]
     for apartment, share in split.shares:
-        reason = f" (exempt: {exempt[apartment]})" if apartment in exempt else ""
-        lines.append(f"Apartment {apartment}: {format_money(share)}{reason}")
+        marks = ["changed"] if apartment in by_hand else []
+        if apartment in exempt:  # BR9.11
+            marks.append("exempt by the rule, but pays" if share else f"exempt: {exempt[apartment]}")
+        lines.append(f"Apartment {apartment}: {format_money(share)}" + (f" ({'; '.join(marks)})" if marks else ""))
     lines.append(f"Sum: {format_money(sum(share for _, share in split.shares))}")
+    if split.changeReason is not None:
+        lines.append(f"Changed by you. Reason: {as_data(split.changeReason)}")
     lines.append("Nothing is charged until you confirm.")
-    buttons = (
+    buttons = [
         button("Confirm", ButtonAction.CONFIRM, split.caseId, split.sequence),
         button("Change price", ButtonAction.CHANGE, split.caseId, split.sequence),
+        button("Change shares", ButtonAction.CHANGE_SHARES, split.caseId, split.sequence),
         button("Cancel", ButtonAction.CANCEL_SPLIT, split.caseId, split.sequence),
+    ]
+    return _to(Audience.COMMITTEE_HEAD, *lines), _in_rows(buttons)
+
+
+# --- Correct (BR8.14) ----------------------------------------------------------------------------
+
+
+def _cancel_change(case_id: int, number: int) -> tuple[str, str]:
+    return button("Cancel", ButtonAction.CANCEL_DRAFT, case_id, number)
+
+
+def correct(case_id: int, number: int) -> tuple[str, Buttons]:
+    text = _to(Audience.COMMITTEE_HEAD, f"Case {case_id}: what do you want to correct?")
+    buttons = [
+        button("Place and fault", ButtonAction.FIX_PLACE, case_id, number),
+        button("Who pays", ButtonAction.FIX_PAYER, case_id, number),
+        _cancel_change(case_id, number),
+    ]
+    return text, _in_rows(buttons)
+
+
+def choose_place(case_id: int, number: int, present: str, apartment: int | None) -> tuple[str, Buttons]:
+    buttons = [
+        button(words(value).capitalize(), ButtonAction.SET_PLACE, case_id, number, value)
+        for value in Place
+        if value is not Place.UNKNOWN
+    ]
+    return _list(case_id, number, "Where is the fault?", buttons, ButtonAction.SET_PLACE, place(present, apartment))
+
+
+def choose_fault(case_id: int, number: int, present: str) -> tuple[str, Buttons]:
+    buttons = [
+        button(words(value).capitalize(), ButtonAction.SET_FAULT, case_id, number, value)
+        for value in Fault
+        if value is not Fault.UNKNOWN
+    ]
+    return _list(case_id, number, "What is the fault?", buttons, ButtonAction.SET_FAULT, words(present))
+
+
+def _list(
+    case_id: int, number: int, question: str, buttons: list[tuple[str, str]], action: ButtonAction, present: str
+) -> tuple[str, Buttons]:
+    lines = [f"Case {case_id}: {question}", f"Now: {present}"]
+    if present != Place.UNKNOWN:  # the same word in both lists
+        buttons.append(button("Keep", action, case_id, number, KEEP))
+    return _to(Audience.COMMITTEE_HEAD, *lines), _in_rows([*buttons, _cancel_change(case_id, number)])
+
+
+def choose_apartment(case_id: int, number: int, question: str) -> tuple[str, Buttons]:
+    buttons = [button(str(n), ButtonAction.SET_APARTMENT, case_id, number, n) for n in range(1, 11)]
+    text = _to(Audience.COMMITTEE_HEAD, f"Case {case_id}: {question}")
+    return text, _in_rows([*buttons, _cancel_change(case_id, number)])
+
+
+def choose_payer(case_id: int, number: int, lift_hint: bool) -> tuple[str, Buttons]:
+    labels = {Payer.SHARED: "Shared", Payer.PRIVATE_OWNER: "Private owner", Payer.COVERED: "Covered"}
+    buttons = [button(label, ButtonAction.SET_PAYER, case_id, number, value) for value, label in labels.items()]
+    lines = [f"Case {case_id}: who pays?", *([LIFT_HINT] if lift_hint else [])]
+    return _to(Audience.COMMITTEE_HEAD, *lines), _in_rows([*buttons, _cancel_change(case_id, number)])
+
+
+LIFT_HINT = (
+    "The two ground-floor apartments are left out only when the fault is "
+    f'"{words(Fault.LIFT_REPAIR_OUTSIDE_CONTRACT)}".'
+)
+
+
+def ask_reason(
+    case_id: int, number: int, changes: Sequence[str], drops_choice: bool = False, lift_hint: bool = False
+) -> tuple[str, Buttons]:
+    lines = [f"Case {case_id}: please type the reason for this change.", *changes]
+    if drops_choice:  # BR8.17
+        lines.append("Who pays is then decided afresh; the payer that you chose no longer counts.")
+    if lift_hint:  # BR8.18
+        lines.append(LIFT_HINT)
+    lines.append(f"Your next text within 30 minutes is the reason, up to {MAX_REASON} characters.")
+    return _to(Audience.COMMITTEE_HEAD, *lines), ((_cancel_change(case_id, number),),)
+
+
+def reason_refused(case_id: int) -> str:
+    return _to(
+        Audience.COMMITTEE_HEAD,
+        f"Case {case_id}: the reason must have 1 to {MAX_REASON} characters.",
+        "I am still waiting for the reason.",
     )
-    return _to(Audience.COMMITTEE_HEAD, *lines), (buttons,)
+
+
+def nothing_changed(case_id: int) -> str:
+    return _to(Audience.COMMITTEE_HEAD, f"Case {case_id}: these are the present values, so nothing changed.")
+
+
+def draft_cancelled(case_id: int) -> str:
+    return _to(
+        Audience.COMMITTEE_HEAD,
+        f"Case {case_id}: the change is cancelled, and nothing changed.",
+        "The earlier buttons of the case still work.",
+    )
+
+
+def change_ended(case_id: int) -> str:
+    return _to(
+        Audience.COMMITTEE_HEAD, f"Case {case_id}: this change is no longer possible. Your text changed nothing."
+    )
+
+
+def correction_history(changes: Sequence[str], reason: str | None) -> str:
+    """For the history of the case, not for a message."""
+    return "; ".join(changes) + (f". Reason: {reason}" if reason else "")
+
+
+# --- Changed shares (BR9.8 to BR9.10) ------------------------------------------------------------
+
+
+def ask_shares(case_id: int, sequence: int) -> tuple[str, Buttons]:
+    text = _to(
+        Audience.COMMITTEE_HEAD,
+        f"Case {case_id}: please type the new shares, one line for each apartment that changes, for example:",
+        "3: 500.00",
+        "The other apartments keep their shares. All ten must add up to the price.",
+        "Your next text within 30 minutes is the shares.",
+    )
+    return text, ((_cancel_change(case_id, sequence),),)
+
+
+def shares_not_read(case_id: int, problem: LineProblem, line: str) -> str:
+    shown = f'"{as_data(shorten(line, 100))}"'
+    explained = {
+        LineProblem.NOT_READ: f"I cannot read the line {shown}." if line else "I cannot read any line.",
+        LineProblem.NO_SUCH_APARTMENT: f"There is no such apartment: {shown}. The apartments are 1 to 10.",
+        LineProblem.TWICE: f"This apartment is there twice: {shown}.",
+    }
+    return _shares_refused(case_id, explained[problem], 'Please type lines such as "3: 500.00".')
+
+
+def wrong_sum(case_id: int, total: int, price: int) -> str:
+    difference = f"{format_money(abs(total - price))} {'more' if total > price else 'less'} than the price"
+    return _shares_refused(case_id, f"The shares add up to {format_money(total)}. That is {difference}.")
+
+
+def same_shares(case_id: int) -> str:
+    return _shares_refused(case_id, "These are the present shares, so nothing changed.")
+
+
+def _shares_refused(case_id: int, *lines: str) -> str:
+    return _to(Audience.COMMITTEE_HEAD, f"Case {case_id}:", *lines, "I am still waiting for the shares.")
+
+
+def ask_reason_for_shares(case_id: int, sequence: int) -> tuple[str, Buttons]:
+    return ask_reason(case_id, sequence, ["The new shares add up to the price."])
+
+
+# --- Similar reports (BR6.4, BR6.6, BR6.7) -------------------------------------------------------
+
+
+def report_joined(case: Case, split: Split | None, report: Report, apartment: int | None) -> str:
+    sender = "a resident" if apartment is None else f"apartment {apartment}"
+    lines = [
+        f"Case {case.caseId}: another report about the same fault, from {sender}.",
+        f"Place: {place(case.place, case.placeApartment)}",
+        f"Fault: {words(case.fault)}",
+        _case_now(case, split),
+    ]
+    room = LIMIT - 200 - units("\n".join(lines))
+    reported = _shortened(_reported(report), room)
+    return _to(Audience.COMMITTEE_HEAD, *lines, *(f'{label}: "{text}"' for label, text in reported))
+
+
+def case_joined(case_id: int, other_id: int) -> str:
+    return _to(
+        Audience.COMMITTEE_HEAD,
+        f"Case {case_id} joined case {other_id}.",
+        f"It has the same place and fault now. Please go on with case {other_id}.",
+    )
+
+
+def joined_elsewhere(case_id: int, other_id: int) -> str:
+    return _to(Audience.COMMITTEE_HEAD, f"Case {case_id} is joined to case {other_id}. This press changed nothing.")
+
+
+# --- What became of a case -----------------------------------------------------------------------
 
 
 def case_decided(case_id: int, proposal: Proposal, split: Split | None) -> tuple[str, Buttons]:
@@ -243,6 +563,35 @@ def button_refused(case_id: int, case: Case | None, split: Split | None) -> str:
         Audience.COMMITTEE_HEAD,
         f"Case {case_id}: this button is no longer active. This press changed nothing.",
         _case_now(case, split),
+    )
+
+
+def being_changed(case_id: int) -> str:
+    return _to(Audience.COMMITTEE_HEAD, f"Case {case_id}: this case is being changed. Please try again in a moment.")
+
+
+def finish_change_first(case_id: int) -> str:
+    return _to(
+        Audience.COMMITTEE_HEAD,
+        f"Case {case_id}: you have begun a change of this case. Please finish it or cancel it first.",
+        "This press changed nothing.",
+    )
+
+
+def emergency_has_case(case_id: int, now_in: int) -> str:
+    joined = f", which has joined case {now_in}" if now_in != case_id else ""
+    return _to(
+        Audience.COMMITTEE_HEAD,
+        f"This emergency already has a case: case {case_id}{joined}.",
+        "This press changed nothing.",
+    )
+
+
+def emergency_not_saved() -> str:
+    return _to(
+        Audience.COMMITTEE_HEAD,
+        "This emergency was not saved, and its text did not come back with your press, so no case was opened.",
+        "Please report the fault yourself, in your own words.",
     )
 
 

@@ -1,4 +1,4 @@
-"""The calls E1 to E7 from the flows, and the start of the service (functional-spec.md).
+"""The calls E1 to E8 from the flows, and the start of the service (functional-spec.md).
 
 python -m fairshare.api
 """
@@ -19,13 +19,17 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from fairshare.ai_assistant import AiAssistant
+from fairshare.building_records import BuildingRecords
 from fairshare.clock import SystemClock
 from fairshare.conversation_router import Message, Result
 from fairshare.logs import log_event, log_failure, start_logging
+from fairshare.mailer import open_mailer
+from fairshare.model import ButtonAction
 from fairshare.outbox import Outcome
 from fairshare.record_store import RecordStore, StoreError, StoreUnavailable, open_record_store
 from fairshare.service import Service, build_service
 from fairshare.settings import SettingMissing, StoreSettings, load_settings
+from fairshare.suggester import AiSuggester
 
 SECRET_HEADER = b"x-fairshare-secret"
 PORT = 8000  # inside the container
@@ -45,12 +49,23 @@ class SubmitBody(Body):
     receivedAt: AwareDatetime
     text: str | None = Field(default=None, max_length=10_000)
     button: str | None = Field(default=None, max_length=64)
+    alertText: str | None = Field(default=None, max_length=4096)  # as Telegram returned it; it can be empty
 
     @model_validator(mode="after")
     def one_content(self) -> Self:
         if (self.text is not None, self.button is not None) != (self.kind == "text", self.kind == "button"):
             raise ValueError("send the field that the kind names, and only that one")
+        if self.alertText is not None and not (self.button or "").startswith(f"{ButtonAction.OPEN}:"):
+            raise ValueError("an alert text comes only with the button of an alert")
         return self
+
+
+class EmergencyBody(Body):
+    messageKey: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    account: str = Field(pattern=r"^[0-9]{1,20}$")
+    receivedAt: AwareDatetime
+    text: str = Field(min_length=1, max_length=10_000)
+    alertedAt: AwareDatetime | None = None  # missing when the alert failed too
 
 
 class ContinueBody(Body):
@@ -64,6 +79,9 @@ class SenderBody(Body):
 class DeliveryBody(Body):
     id: str = Field(min_length=1, max_length=250)
     outcome: Outcome
+
+
+BODIES = (SubmitBody, EmergencyBody, DeliveryBody)  # they have all field names, which are safe to show
 
 
 # --- The secret ----------------------------------------------------------------------------------
@@ -98,7 +116,7 @@ def create_app(service: Service, secret: str) -> FastAPI:
     @app.exception_handler(RequestValidationError)
     def wrong_fields(_: Request, error: RequestValidationError) -> JSONResponse:
         names = sorted({str(part) for problem in error.errors() for part in problem["loc"][1:2]})
-        known = [name for name in names if name in SubmitBody.model_fields or name in DeliveryBody.model_fields]
+        known = [name for name in names if any(name in body.model_fields for body in BODIES)]
         log_failure("call", f"wrong fields: {', '.join(known) or 'the whole body'}")
         return JSONResponse({"error": "wrong fields", "fields": known}, status_code=422)
 
@@ -114,7 +132,14 @@ def create_app(service: Service, secret: str) -> FastAPI:
 
     @app.post("/submit")
     def submit(body: SubmitBody) -> dict[str, str]:  # E1
-        message = Message(body.messageKey, body.account, body.receivedAt, text=body.text, button=body.button)
+        message = Message(
+            body.messageKey,
+            body.account,
+            body.receivedAt,
+            text=body.text,
+            button=body.button,
+            alert_text=body.alertText or "",
+        )
         try:
             return {"result": service.router.submit(message)}
         except Exception as error:  # noqa: BLE001  whatever went wrong, the flow has to know (BR11.6)
@@ -158,6 +183,16 @@ def create_app(service: Service, secret: str) -> FastAPI:
         service.outbox.report_delivery(body.id, body.outcome)
         service.outbox.report_failures(service.identity.committee_head_chat)
         return {"result": "done"}
+
+    @app.post("/emergency")
+    def emergency(body: EmergencyBody) -> dict[str, str]:  # E8
+        message = Message(body.messageKey, body.account, body.receivedAt, text=body.text)
+        try:
+            service.router.save_emergency(message, body.alertedAt)
+        except Exception as error:  # noqa: BLE001  the flow tries again, and then tells the committee head (BR5.6)
+            log_failure("save emergency", error)
+            return {"result": Result.NOT_SAVED}
+        return {"result": Result.DONE}
 
     @app.get("/health")
     def health() -> dict[str, str]:  # E7
@@ -209,7 +244,16 @@ def main() -> int:
             log_failure("start", "COMMITTEE_HEAD_TELEGRAM_ID is empty: nobody can act on a case")
         with patiently_opened(settings.stores) as store:
             reader = AiAssistant(settings.gemini_key, settings.gemini_model)
-            service = build_service(store, SystemClock(), settings.committee_head, reader)
+            service = build_service(
+                store,
+                SystemClock(),
+                settings.committee_head,
+                reader,
+                first_case_number=settings.first_case_number,
+                suggester=AiSuggester(settings.gemini_key, settings.larger_model, BuildingRecords(store)),
+                fingerprint_key=settings.fingerprint_key,
+                mailer=open_mailer(settings.google),
+            )
             service.open_work.at_start()
             log_event("start", "ready")
             app = create_app(service, settings.secret)

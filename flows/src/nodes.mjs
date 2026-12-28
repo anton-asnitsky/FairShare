@@ -54,6 +54,10 @@ const button = (i) => ({
   additionalFields: { callback_data: `={{ $json.buttons[${i}].value }}` },
 });
 
+/** Rows of three. They are fixed: n8n drops an expression for the rows, and sends empty rows on. */
+const inRows = (buttons) =>
+  buttons.length ? [{ row: { buttons: buttons.slice(0, 3) } }, ...inRows(buttons.slice(3))] : [];
+
 const sendMessage = (chatId, buttons, more) =>
   node(
     'n8n-nodes-base.telegram',
@@ -65,7 +69,7 @@ const sendMessage = (chatId, buttons, more) =>
       text: '={{ $json.message }}',
       ...(buttons && {
         replyMarkup: 'inlineKeyboard',
-        inlineKeyboard: { rows: [{ row: { buttons: Array.from({ length: buttons }, (_, i) => button(i)) } }] },
+        inlineKeyboard: { rows: inRows(Array.from({ length: buttons }, (_, i) => button(i))) },
       }),
       additionalFields: { appendAttribution: false, disable_web_page_preview: true, parse_mode: 'HTML' },
     },
@@ -73,8 +77,8 @@ const sendMessage = (chatId, buttons, more) =>
   );
 
 /** To the committee head; a failure leaves through the second output. */
-export const tellHead = (text = '={{ $json.message }}') => {
-  const made = sendMessage("={{ $('Settings').first().json.committeeHeadChat }}", 0, { ...AGAIN, ...TWO_WAYS });
+export const tellHead = (text = '={{ $json.message }}', buttons = 0) => {
+  const made = sendMessage("={{ $('Settings').first().json.committeeHeadChat }}", buttons, { ...AGAIN, ...TWO_WAYS });
   made.parameters.text = text;
   return made;
 };
@@ -107,7 +111,8 @@ export const onlyIf = (name, expression) =>
     options: {},
   });
 
-export const choose = (value, answers) =>
+/** With `otherwise`, any other value leaves through one more output, the last; without it, the flow ends there. */
+export const choose = (value, answers, otherwise) =>
   node('n8n-nodes-base.switch', 3.2, {
     rules: {
       values: answers.map((answer) => ({
@@ -116,7 +121,7 @@ export const choose = (value, answers) =>
         outputKey: answer,
       })),
     },
-    options: {},
+    options: otherwise ? { fallbackOutput: 'extra', renameFallbackOutput: otherwise } : {},
   });
 
 /** Ends the flow as failed, so that the flow that called it hears of it. */

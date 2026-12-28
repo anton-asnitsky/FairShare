@@ -2,18 +2,59 @@
 
 import re
 from collections.abc import Collection, Mapping
+from enum import StrEnum
 
 from fairshare.model import MAX_PRICE
 
 PRICE = re.compile(r"(?P<whole>[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.(?P<cents>[0-9]{1,2}))?")
+SHARE_LINE = re.compile(r"(?P<apartment>[0-9]{1,9})\s*:\s*(?P<amount>.+)")
 
 
 class SplitProblem(Exception):
     """The shares would not be right, so nothing may be saved (BR9.3)."""
 
 
+class LineProblem(StrEnum):
+    NOT_READ = "notRead"
+    NO_SUCH_APARTMENT = "noSuchApartment"
+    TWICE = "twice"
+
+
+class UnreadableShares(Exception):
+    """A typed line of changed shares cannot be used (BR9.8)."""
+
+    def __init__(self, problem: LineProblem, line: str) -> None:
+        super().__init__(problem)
+        self.problem = problem
+        self.line = line
+
+
 def parse_price(text: str) -> int | None:
-    """The typed price in agorot, or None if the format is not accepted (BR9.1)."""
+    """The typed price in agorot, or None if the format is not accepted (BR9.1). A price is never 0."""
+    return parse_amount(text) or None
+
+
+def parse_shares(text: str) -> dict[int, int]:
+    """Lines such as "3: 500.00", one for each apartment that changes (BR9.8). 0 is allowed."""
+    changed: dict[int, int] = {}
+    for line in filter(None, map(str.strip, text.splitlines())):
+        match = SHARE_LINE.fullmatch(line)
+        amount = parse_amount(match["amount"]) if match else None
+        if match is None or amount is None:
+            raise UnreadableShares(LineProblem.NOT_READ, line)
+        apartment = int(match["apartment"])
+        if not 1 <= apartment <= 10:
+            raise UnreadableShares(LineProblem.NO_SUCH_APARTMENT, line)
+        if apartment in changed:
+            raise UnreadableShares(LineProblem.TWICE, line)
+        changed[apartment] = amount
+    if not changed:
+        raise UnreadableShares(LineProblem.NOT_READ, "")
+    return changed
+
+
+def parse_amount(text: str) -> int | None:
+    """An amount from 0 to the highest price, in agorot."""
     typed = text.strip()
     if typed.startswith("₪"):
         typed = typed[1:].lstrip()
@@ -25,8 +66,8 @@ def parse_price(text: str) -> int | None:
     whole = match["whole"].replace(",", "")
     if len(whole) > 12:
         return None
-    price = int(whole) * 100 + int((match["cents"] or "0").ljust(2, "0"))
-    return price if 0 < price <= MAX_PRICE else None
+    amount = int(whole) * 100 + int((match["cents"] or "0").ljust(2, "0"))
+    return amount if amount <= MAX_PRICE else None
 
 
 def format_money(agorot: int) -> str:

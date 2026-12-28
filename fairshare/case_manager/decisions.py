@@ -23,7 +23,7 @@ class Decisions:
         if again and proposal.status == ProposalStatus.APPROVED:
             return True
         is_open = file.case.state == CaseState.WAITING_FOR_DECISION and proposal.status == ProposalStatus.CURRENT
-        if not is_open or proposal.payer == Payer.UNCLEAR:  # BR8.2
+        if not is_open or proposal.payer == Payer.UNCLEAR:  # BR8.2, now BR8.13
             return False
         file.change_proposal(proposal, status=ProposalStatus.APPROVED)
         self._recovery.complete(file)
@@ -35,7 +35,7 @@ class Decisions:
         if again and file.case.state == CaseState.REJECTED:
             return True
         waits = file.case.state in (CaseState.WAITING_FOR_DECISION, CaseState.WAITING_FOR_PRICE)
-        if not waits or _is_confirming(file):
+        if not waits or file.is_confirming:
             return False
         file.move(CaseState.REJECTED, closedAt=file.now)
         self._recovery.complete(file)
@@ -62,7 +62,3 @@ class Decisions:
         file.move(CaseState.CLOSED, closedAt=file.now)
         self._recovery.complete(file)
         return True
-
-
-def _is_confirming(file: CaseFile) -> bool:
-    return file.open_split is not None and file.open_split.status != SplitStatus.SHOWN

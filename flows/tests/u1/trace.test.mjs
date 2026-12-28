@@ -26,6 +26,11 @@ const isNamed = (id, text) => {
   return new RegExp(`(?:${plain}|${inPython})(?!\\d)`).test(text);
 };
 
+// U2 replaces some rules of U1 and names the new ones instead.
+const REPLACED = /^\*\*Rules of U1 that are replaced:\*\* (.*?)\. All others/m
+  .exec(read(`${RECORD}/construction/u2-signin-and-exceptions/functional-design/rules.md`))[1]
+  .split(/, | and /);
+
 const rules = read(`${RECORD}/construction/u1-report-to-split/functional-design/rules.md`)
   .split(/^ {2}- id: /m)
   .slice(1)
@@ -33,8 +38,10 @@ const rules = read(`${RECORD}/construction/u1-report-to-split/functional-design/
 
 test('every rule of U1 is named in the code and in a test', () => {
   assert.ok(rules.length > 60);
-  assert.deepEqual(rules.filter(({ id }) => !isNamed(id, CODE)).map(({ id }) => id), [], 'without code');
-  assert.deepEqual(rules.filter(({ id }) => !isNamed(id, TESTS)).map(({ id }) => id), [], 'without a test');
+  assert.ok(REPLACED.length === 10 && REPLACED.every((id) => rules.some((rule) => rule.id === id)));
+  const valid = rules.filter(({ id }) => !REPLACED.includes(id));
+  assert.deepEqual(valid.filter(({ id }) => !isNamed(id, CODE)).map(({ id }) => id), [], 'without code');
+  assert.deepEqual(valid.filter(({ id }) => !isNamed(id, TESTS)).map(({ id }) => id), [], 'without a test');
 });
 
 test('every functional requirement of U1 is behind a rule', () => {

@@ -9,9 +9,18 @@ const EMERGENCY = [
 ];
 const whole = (words) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.join('|')})(?![\\p{L}\\p{N}])`, 'gu');
 
+// An email address is no message about gas or fire (BR5.9). Only what is surely an address is taken out:
+// with a domain like mail.example, and without the marks that can end a sentence before it, as in "GAS!me@...".
+const ADDRESS = /(?<![\p{L}\p{N}._%+'-])[\p{L}\p{N}._%+'-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu;
+
 function isEmergency(text) {
-  const words = text.normalize('NFKC').toLowerCase().replace(/[\p{Pd}\s]+/gu, ' ');
+  const words = text.normalize('NFKC').toLowerCase().replace(ADDRESS, ' | ').replace(/[\p{Pd}\s]+/gu, ' ');
   return whole(EMERGENCY).test(words.replace(whole(HARMLESS), ' | '));
+}
+
+/** The alert as Telegram gives it back with the press. Too old for Telegram: date 0 and no text (BR5.8). */
+function alertText({ date, text }) {
+  return date !== 0 && typeof text === 'string' ? parts(text, 4096)[0] : '';
 }
 
 function sort(update) {
@@ -19,10 +28,12 @@ function sort(update) {
   const press = update.callback_query;
   if (press) {
     if (press.message?.chat?.type !== 'private') return null; // BR3.2
+    const button = String(press.data ?? '');
     // Telegram sends no time with a press, so the time of arrival counts.
     return {
       route: 'button', messageKey: key, account: String(press.from.id), chat: String(press.message.chat.id),
-      receivedAt: new Date().toISOString(), button: String(press.data ?? ''), callback: String(press.id),
+      receivedAt: new Date().toISOString(), button, callback: String(press.id),
+      ...(button.startsWith('open:') && { alertText: alertText(press.message) }),
     };
   }
   const message = update.message;

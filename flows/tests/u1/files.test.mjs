@@ -12,11 +12,11 @@ const all = Object.keys(build()).map((file) => {
 
 test('the finished files are the ones that the source gives', () => {
   const built = build();
-  for (const [name, flow] of all) assert.deepEqual(flow, JSON.parse(built[`u1/${name}.json`]), name);
+  for (const [name, flow] of all) assert.deepEqual(flow, JSON.parse(built[`ready/${name}.json`]), name);
   for (const set of Object.keys(SETS)) {
-    const files = readdirSync(new URL(`../../u1/${set}/`, import.meta.url)).map((file) => `u1/${set}/${file}`);
+    const files = readdirSync(new URL(`../../ready/${set}/`, import.meta.url)).map((file) => `ready/${set}/${file}`);
     assert.deepEqual(files.filter((file) => !(file in built)), [], 'left over');
-    for (const name of ['messages', 'deliver', 'timer', 'health']) assert.ok(files.includes(`u1/${set}/${name}.json`));
+    for (const name of ['messages', 'deliver', 'timer', 'health']) assert.ok(files.includes(`ready/${set}/${name}.json`));
   }
 });
 
