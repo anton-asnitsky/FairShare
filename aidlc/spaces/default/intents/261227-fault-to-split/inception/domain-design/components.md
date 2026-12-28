@@ -9,7 +9,7 @@ This design follows `requirements.md` (requirement numbers such as FR8.12 and NF
 3. **CaseManager** saves the report, has **AiAssistant** read it, and opens or joins a case.
 4. **BuildingRecords** looks for a rule. If none fits, AiAssistant suggests a payer and BuildingRecords checks the quote.
 5. The committee head approves, corrects or rejects, and later enters the price. **CostSplitter** calculates the shares.
-6. After confirmation, CaseManager records the charges, and **Outbox** prepares the messages that MessageFlows sends.
+6. After confirmation, CaseManager records the charges, and **Outbox** prepares the messages that MessageFlows sends. Outbox sends the emails with sign-in codes itself.
 
 All parts except MessageFlows are written in Python. **RecordStore** is the only one that touches stored data.
 
@@ -24,7 +24,7 @@ components:
     responsibilities:
       - "Receiving Telegram texts, captions and button presses"
       - "The emergency list, the safety message and the alert"
-      - "Sending Telegram messages and code emails, and reporting each result"
+      - "Sending Telegram messages, and reporting each result"
       - "The regular timer"
       - "Telling the committee head when the service is unavailable"
     depends_on:
@@ -39,9 +39,6 @@ components:
       - name: "Telegram"
         kind: third-party-api
         purpose: "Chat with residents and the committee head"
-      - name: "Gmail"
-        kind: third-party-api
-        purpose: "Sending sign-in codes"
     entities: []
   - name: ConversationRouter
     summary: "Decides what each incoming message or button press means"
@@ -256,10 +253,11 @@ components:
   - name: Outbox
     summary: "Writes every message and keeps it until it is delivered"
     behaviour: >
-      Refuses any call from the flows without the right secret. Receives the chat to write to together with each request, because it never asks Identity itself. Builds each message from a fixed text, keeps its buttons with the case and proposal each one acts on, and says whether it is for the resident or the committee head. Residents get only the texts allowed in FR10. Each message is saved before it is sent. If delivery is uncertain it is sent again, so a message can rarely arrive twice. A decision message exists once for each case and resident. Sign-in codes are the exception: they are held only in memory and never saved, so after a restart the resident asks for a new one.
+      Refuses any call from the flows without the right secret. Receives the chat to write to together with each request, because it never asks Identity itself. Builds each message from a fixed text, keeps its buttons with the case and proposal each one acts on, and says whether it is for the resident or the committee head. Residents get only the texts allowed in FR10. Each message is saved before it is sent. If delivery is uncertain it is sent again, so a message can rarely arrive twice. A decision message exists once for each case and resident. Sign-in codes are the exception: they are held only in memory and never saved, so after a restart the resident asks for a new one. Outbox emails the codes itself through Gmail, with permission to send only. A failed or slow email never changes the reply in the chat, so the reply does not show whether an address is known. The saved Google sign-in stays in a private folder on this PC, never in Git, NocoDB, n8n, a log or a backup.
     responsibilities:
       - "Message texts and recipients"
       - "Delivery status and resending"
+      - "Sending the emails with sign-in codes"
     depends_on:
       - component: RecordStore
         interaction: "keep messages and their delivery status"
@@ -273,6 +271,10 @@ components:
         interaction: "send sign-in texts and codes"
       - component: CaseManager
         interaction: "send proposals, warnings and decisions"
+    external_dependencies:
+      - name: "Gmail"
+        kind: third-party-api
+        purpose: "Sending sign-in codes"
     entities:
       - name: OutgoingMessage
         identifier: messageId
@@ -388,7 +390,7 @@ In words: MessageFlows calls ConversationRouter and Outbox. ConversationRouter c
 | Component | Dependency | Kind | Purpose |
 |---|---|---|---|
 | MessageFlows | Telegram | third-party-api | Chat with residents and the committee head |
-| MessageFlows | Gmail | third-party-api | Sending sign-in codes |
+| Outbox | Gmail | third-party-api | Sending sign-in codes |
 | AiAssistant | Gemini (everyday model) | third-party-api | Reading reports |
 | AiAssistant | Gemini (larger model) | third-party-api | Suggesting a payer |
 | RecordStore | NocoDB | database | Building, documents, rules, residents, reports, cases and charges |
@@ -403,6 +405,7 @@ In words: MessageFlows calls ConversationRouter and Outbox. ConversationRouter c
 | Python service or NocoDB | Emergencies still get the safety message and an alert, without the apartment if it cannot be found. The alert is followed by "not saved yet", and its button can open the case later. Other texts go to the committee head marked "sender not checked, not saved", with codes and email addresses hidden (NFR10) [Q1] |
 | A crash in the middle of work | At the next start, and on the timer, open work is finished without creating anything twice (NFR9) |
 | Sending a message | It stays waiting and is sent again (NFR9) [Q4] |
+| Gmail, or an expired Google sign-in | The code is not sent and the resident asks again later. The log says why, without the code or the address. Residents who already signed in are not affected |
 | n8n, Telegram or the PC | Nothing works. This is an accepted limit; a backup video covers the demo |
 
 ## Rationale
@@ -442,4 +445,5 @@ In words: MessageFlows calls ConversationRouter and Outbox. ConversationRouter c
 - n8n must not save message contents in its run history for the FairShare flows, because typed sign-in codes pass through it (NFR5). Anton confirms that setting when the flows are created.
 - An emergency from someone who has not signed in can become a case without a reporter. Nobody gets a decision message for it.
 - The "Open a case" button after an outage relies on Telegram sending the alert text back with the button press. This is tested with the real bot on 29 December. If it fails, the committee head types the report by hand.
+- While the Google project is in "Testing", its sign-in lasts 7 days. Anton signs in when U2 is built and again on 12 January.
 - The real n8n connection, Gmail access and Gemini limits are still untested.

@@ -13,7 +13,7 @@ Source: [project proposal](https://claude.ai/artifact/886RgjtK6P4mGAMHCxha5k), r
 | Everyday LLM | Gemini 3.5 Flash-Lite | Tool calling and structured output |
 | Larger LLM | Gemini 3.8 Flash | Only when no rule fits |
 | Chat | Telegram bot | Reports, questions, approval buttons |
-| Email | Gmail through n8n | Sign-in codes |
+| Email | Gmail, sent by the Python service | Sign-in codes. The proposal planned Gmail through n8n; Anton changed it on 28 December 2026 to allow sending only |
 | Committee page | Lovable | Later milestone |
 | Setup | PowerShell script and Docker Compose | Later milestone; safe to run twice |
 

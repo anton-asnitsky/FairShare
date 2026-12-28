@@ -45,7 +45,7 @@ Tested automatically in U1: the lift repair split (AC2, from a case that the tes
 
 - The way n8n and Python talk to each other is agreed in the functional design before either side is built.
 - Work can start before the bot tokens exist, with invented messages and recorded AI replies.
-- The real n8n, Telegram and Gemini connections are tested on 29 December, or on 28 December if the bots exist by then. The same test checks whether Gmail can be limited to sending, and whether Telegram returns the alert text for "Open a case".
+- The real n8n, Telegram and Gemini connections are tested on 29 December, or on 28 December if the bots exist by then. The same test checks whether Telegram returns the alert text for "Open a case".
 - CaseManager follows all case states from the start, so U2 adds actions and not states.
 - When charges start being written, the price and shares can no longer change.
 
@@ -67,21 +67,21 @@ Tested automatically in U1: the lift repair split (AC2, from a case that the tes
 
 - U2 is built and tested with the second Telegram bot and separate test data, so the working U1 is not interrupted. [Q4]
 - Before U2 replaces U1: a backup, all U1 tests again, and a tag to go back to.
-- Whether Gmail access can be limited to sending is settled by 29 December. If it cannot, Anton decides before it is connected (NFR7). The rest of U2 does not wait for it.
+- The Python service sends the emails itself, with Google's permission to send only (NFR7, ADR-009). This is tested when U2 is built. If it does not work, Anton decides before anything else is connected. The rest of U2 does not wait for it.
 - U2 adds fields, buttons and calls to what n8n and Python exchange in U1. The existing ones do not change.
 
 ## Which parts belong where
 
 | Component | U1 | U2 |
 |---|---|---|
-| MessageFlows | Receive, deliver, timer, emergency message and alert, outage notice | Code email, saving emergencies, "Open a case" |
+| MessageFlows | Receive, deliver, timer, emergency message and alert, outage notice | Saving emergencies, "Open a case" |
 | ConversationRouter | Reports, awaited place and price, 30-minute limit, repeated messages, timer, the sender's apartment for an emergency alert | Sign-in steps, awaited reason and shares |
 | Identity | Committee head check, links made by hand | Sign-in, codes, loading residents |
 | CaseManager | Reports, proposals, decisions, price, split, charges, history, recovery | Correct, joining, warnings, emergencies, changed shares |
 | BuildingRecords | Everything except the quote check | Quote check |
 | CostSplitter | Calculating shares | Checking changed shares |
 | AiAssistant | Reading reports | Suggesting a payer |
-| Outbox | Proposals, questions, decision messages, resending | Sign-in texts, codes, warnings |
+| Outbox | Proposals, questions, decision messages, resending | Sign-in texts, emails with codes, warnings |
 | RecordStore | Everything, including backup and restore | Extended test data |
 
 ## Quality requirements per unit

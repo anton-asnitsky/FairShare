@@ -216,6 +216,6 @@ Three checks are added beyond the 15: another account is refused (NFR2), changed
 | Question | Who settles it | By |
 | --- | --- | --- |
 | Do the course rules require document search (RAG) on 13 January, or limit tools or AI help? If they require it, the search index returns to this release | Anton | 28 December |
-| Can Gmail be connected with permission to send only? | Integration lead, then Anton | 29 December |
+| Can Gmail be connected with permission to send only? Settled on 28 December: the Python service asks Google for that permission only (ADR-009). The connection itself is tested when U2 is built | Anton | Settled |
 | Are the free Gemini limits enough for the tests and the demo? | AI and data lead | 30 December |
 | What is cut first inside this release if time runs short? An order has been proposed but not agreed | Anton | Only if needed |

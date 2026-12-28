@@ -3767,3 +3767,1398 @@
 **Answer Mode**: guide (reused from intent-capture)
 
 ---
+
+## Memory Empty
+**Timestamp**: 2026-12-27T19:35:30Z
+**Event**: MEMORY_EMPTY
+**Stage**: units-generation
+
+---
+
+## Question Asked
+**Timestamp**: 2026-12-27T19:38:16Z
+**Event**: QUESTION_ASKED
+**Question Id**: bfa18a06
+**Question Type**: construction-staffing
+**Question Chat**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Question Shows**: sha256:9b52aa236a9845a882cbdf6c77f21fb5ef5e846f6c694af5e95336cd2a370bf9
+**Stage**: functional-design
+**Options**: ["Just me","Several teams or people"]
+**State Digest**: c508cb54a12c7d84043748d60cf7b58f1e30766033d9376ec30c3ac99f1c0697
+**Question Text SHA-256**: 29f119b069d617d76f15deac01de1e32ceeb70b029762e993bd18fe1fce4d98c
+
+---
+
+## Stage Output Amended
+**Timestamp**: 2026-12-27T19:38:16Z
+**Event**: STAGE_OUTPUT_AMENDED
+**Stage**: units-generation
+**Validation Basis**: {"graphContract":"sha256:163aaf74c21aa0da7f74d2174fe7471beccf9bf0f5694712d6a3a5a666066e7b","inputs":[{"artifact":"components","contentHash":"sha256:81ea9053cb7ded49692520918a91056f2a15225eedde5ad4f9a7ba03dbf7ab81","instanceCount":1,"presentCount":1,"producer":"domain-design","required":true,"structureHash":"sha256:fc367b6f3f30c7b6094446f1f804f7941b89e47b0503970e598d85fcc63df8bd"},{"artifact":"decisions","contentHash":"sha256:f7ce5d3b6984781814a0dacca38d4d696339dbe402f47670b73460fa40ee80f8","instanceCount":1,"presentCount":1,"producer":"domain-design","required":false,"structureHash":"sha256:63894efb13966849557bc1bb78858cea9bbab20f0ff0c542ee7944d85a97a88c"},{"artifact":"requirements","contentHash":"sha256:89112047e00d6b3543663211e4084a817d285acb62def163c77d2107c8ff66fc","instanceCount":1,"presentCount":1,"producer":"requirements-analysis","required":true,"structureHash":"sha256:59a20332dda83ea06769c2321e51e654ae13e7bd87895cbe30ae428633a71c65"}],"outputs":[{"artifact":"traceability","contentHash":"sha256:2df77e3d6240764aca6e18de61d25d033bf756cddf21eb91fb8b7f4d29cfa116","instanceCount":1,"presentCount":1,"producer":"units-generation","required":true,"structureHash":"sha256:1cdcae9ea90d9f0f613e71126ce799ef3270db75d1e1443ac4f0ea7f65282f86"},{"artifact":"unit-of-work-dependency","contentHash":"sha256:d7a871663dee19577b81c00de0e7290ceba82a4de9cd546bff925ef536376b24","instanceCount":1,"presentCount":1,"producer":"units-generation","required":true,"structureHash":"sha256:dca117387a07726ef75f49eb9d02884401db758fa6fe14c1579873ebcada71ee"},{"artifact":"unit-of-work-story-map","contentHash":"sha256:eda184e1e3949f3c6f5c166d0d2b34b85077b7590d7d5e5fa7de8b4f20ee3cf3","instanceCount":1,"presentCount":1,"producer":"units-generation","required":true,"structureHash":"sha256:4fb452702a7f91861c3c11b3609bfa42ea34befd6069d988dc561c2af7216f54"},{"artifact":"unit-of-work","contentHash":"sha256:29b60b3b062f1bfb1f0a019bdf02c88fe1c9967c38baa2945e72f589aac6133f","instanceCount":1,"presentCount":1,"producer":"units-generation","required":true,"structureHash":"sha256:dbf55f924270acc4bd4908519ada65e486dcf81c965ffeafee8327e1faca4273"}],"projectType":"greenfield","schema":3}
+**Message Id**: 92d9b556
+**Details**: changed before the person's next message after 92d9b556; receipt renewed
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-27T19:38:36Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: fairshare-backend-tl
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-27T19:40:28Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: fairshare-backend-tl
+**Agent ID**: ab5624b48368dfa68
+**Message**: Items marked * are my proposals; the rest follows the approved documents.\n\n## 1. Fixed lists*\n- **Places:** roof, lobby, stairwell, lift, parking, garden, outside walls, main pipes, inside apartment 1
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-27T19:40:30Z
+**Event**: HOST_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: host
+**Reason**: claude agent message
+**Source**: template
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-27T20:34:50Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: functional-design
+**State Validity**: valid
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-27T20:35:46Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: af299a9a029fec2a8
+**Message**: <summary>\n## 1. Primary Request and Intent\n\nAnton (they/them; GitHub `anton-asnitsky`) asked to resume the AI-DLC run **`261227-fault-to-split`** here (repo `D:\Git\FairShare`, this Windows PC, over R
+
+---
+
+## Session End
+**Timestamp**: 2026-12-27T20:40:58Z
+**Event**: SESSION_ENDED
+**Reason**: other
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+
+---
+
+## Session Resume
+**Timestamp**: 2026-12-28T06:50:47Z
+**Event**: SESSION_RESUMED
+**Source**: resume
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-28T06:50:51Z
+**Event**: HUMAN_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: person
+**Source**: typed
+**Open Question**: construction-staffing
+**Message Id**: 57684b39
+**Open Questions**: bfa18a06
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/units-generation-questions.md","entries":{"Q1":"876e0254d0b5c087","Q2":"bf0164aab243e290","Q3":"d12a30531182e10c","Q4":"036dfa7cd37e94a4","Q5":"5914e19011c03813","Consolidated Summary Confirmation":"244a19de04b1df4c"}}
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-28T06:50:52Z
+**Event**: HOST_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: host
+**Reason**: peer
+**Source**: record
+**Message Id**: 57684b39
+
+---
+
+## Session End
+**Timestamp**: 2026-12-28T07:52:06Z
+**Event**: SESSION_ENDED
+**Reason**: other
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+
+---
+
+## Session Resume
+**Timestamp**: 2026-12-28T08:03:52Z
+**Event**: SESSION_RESUMED
+**Source**: resume
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-28T08:03:54Z
+**Event**: HUMAN_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: person
+**Source**: typed
+**Open Question**: construction-staffing
+**Message Id**: 767b023b
+**Open Questions**: bfa18a06
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/units-generation-questions.md","entries":{"Q1":"876e0254d0b5c087","Q2":"bf0164aab243e290","Q3":"d12a30531182e10c","Q4":"036dfa7cd37e94a4","Q5":"5914e19011c03813","Consolidated Summary Confirmation":"244a19de04b1df4c"}}
+
+---
+
+## Unit Ownership Set
+**Timestamp**: 2026-12-28T08:04:00Z
+**Event**: UNIT_OWNERSHIP_SET
+**Mode**: solo
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-28T08:04:03Z
+**Event**: HUMAN_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: person
+**Source**: typed
+**Message Id**: a70de685
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-28T08:05:25Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: web-fetch
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-28T08:06:03Z
+**Event**: HOST_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: host
+**Reason**: claude agent message
+**Source**: template
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-28T08:08:56Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md
+**Context**: construction > u1-report-to-split > functional-design > functional-design-questions.md
+
+---
+
+## Decision Recorded
+**Timestamp**: 2026-12-28T08:09:01Z
+**Event**: DECISION_RECORDED
+**Stage**: functional-design
+**Decision**: Does this all look correct before I generate the artifact?
+**Options**: Looks correct,Request changes
+**Checkpoint**: Consolidated Summary Confirmation
+**Questions File**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md
+**Unit**: u1-report-to-split
+**Message Id**: 767b023b
+**Question Id**: a84cd968
+**Question Type**: summary-confirmation
+**Question Chat**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Question Shows**: sha256:0cf078fe557358a82ccac4087105e958be2a8da6d3006f07fa5608c3cbdd84ca
+
+---
+
+## Error Logged
+**Timestamp**: 2026-12-28T08:09:02Z
+**Event**: ERROR_LOGGED
+**Tool**: aidlc-log
+**Command**: aidlc-log engine log answer --stage functional-design --unit u1-report-to-split --checkpoint summary-confirmation --questions-file aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md --details Looks correct --message 767b023b
+**Error**: Cannot record the summary choice because their message 767b023b came before the summary was last written, so it does not answer it. Show the summary and end your turn; their next reply answers it.
+
+---
+
+## Decision Recorded
+**Timestamp**: 2026-12-28T08:09:17Z
+**Event**: DECISION_RECORDED
+**Stage**: functional-design
+**Decision**: Does this all look correct before I generate the artifact?
+**Options**: Looks correct,Request changes
+**Checkpoint**: Consolidated Summary Confirmation
+**Questions File**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md
+**Unit**: u1-report-to-split
+**Question Id**: 9847549c
+**Question Type**: summary-confirmation
+**Question Chat**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Question Shows**: sha256:0cf078fe557358a82ccac4087105e958be2a8da6d3006f07fa5608c3cbdd84ca
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-28T08:23:30Z
+**Event**: HUMAN_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: person
+**Source**: typed
+**Message Id**: 303ebc77
+**Open Questions**: 9847549c
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md","entries":{"Q1":"c73c1db860c2658e","Q2":"d3e670e4b0bee49f","Q3":"4ecd6d899218fa0d","Q4":"e1cd4631f70504df","Consolidated Summary Confirmation":"cd583af0a4696056"}}
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-28T08:24:28Z
+**Event**: HUMAN_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: person
+**Source**: typed
+**Message Id**: 641c7db6
+**Open Questions**: 9847549c
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md","entries":{"Q1":"c73c1db860c2658e","Q2":"d3e670e4b0bee49f","Q3":"4ecd6d899218fa0d","Q4":"e1cd4631f70504df","Consolidated Summary Confirmation":"cd583af0a4696056"}}
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-28T08:24:47Z
+**Event**: HUMAN_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: person
+**Source**: typed
+**Message Id**: f93b6b5e
+**Open Questions**: 9847549c
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md","entries":{"Q1":"c73c1db860c2658e","Q2":"d3e670e4b0bee49f","Q3":"4ecd6d899218fa0d","Q4":"e1cd4631f70504df","Consolidated Summary Confirmation":"cd583af0a4696056"}}
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-28T08:24:54Z
+**Event**: HOST_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: host
+**Reason**: peer
+**Source**: record
+**Message Id**: f93b6b5e
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-28T08:25:37Z
+**Event**: HUMAN_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: person
+**Source**: typed
+**Message Id**: 5f92dd27
+**Open Questions**: 9847549c
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md","entries":{"Q1":"c73c1db860c2658e","Q2":"d3e670e4b0bee49f","Q3":"4ecd6d899218fa0d","Q4":"e1cd4631f70504df","Consolidated Summary Confirmation":"cd583af0a4696056"}}
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-28T08:25:44Z
+**Event**: HOST_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: host
+**Reason**: peer
+**Source**: record
+**Message Id**: 5f92dd27
+
+---
+
+## Change Request: FairShare service sends the sign-in emails
+**Timestamp**: 2026-12-28T08:26:11Z
+Anton chose "Yes, FairShare sends them" on the card "Let FairShare's own service send the sign-in emails instead of n8n?" (28 December 2026, 08:25 UTC). The card said: "Google allows sending only, and sent codes stay out of n8n. I update the approved design for piece 2 and record why." Affected: components.md, decisions.md (ADR-001, ADR-006, new ADR-009), unit-of-work.md, docs/technical-environment.md. Requirements stay as approved. Only U2 is affected.
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:21Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/components.md
+**Context**: inception > domain-design > components.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:23Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/components.md
+**Context**: inception > domain-design > components.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:24Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/components.md
+**Context**: inception > domain-design > components.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:26Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/components.md
+**Context**: inception > domain-design > components.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:28Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/components.md
+**Context**: inception > domain-design > components.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:30Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/components.md
+**Context**: inception > domain-design > components.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:31Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/components.md
+**Context**: inception > domain-design > components.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:33Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/components.md
+**Context**: inception > domain-design > components.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:35Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/decisions.md
+**Context**: inception > domain-design > decisions.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:37Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/decisions.md
+**Context**: inception > domain-design > decisions.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:39Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/decisions.md
+**Context**: inception > domain-design > decisions.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:41Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/domain-design/decisions.md
+**Context**: inception > domain-design > decisions.md
+**Summary Authorization Id**: 378090c79ac2ff03ba1fd9d4d38d595067eb1ddebd78f24197687c1fa9e7088e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:42Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work.md
+**Context**: inception > units-generation > unit-of-work.md
+**Summary Authorization Id**: 7f6f14644429912a805fc89e4ff04f1465b94d8fc961a8f9ffb4ebb7d0b7a14f
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:44Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work.md
+**Context**: inception > units-generation > unit-of-work.md
+**Summary Authorization Id**: 7f6f14644429912a805fc89e4ff04f1465b94d8fc961a8f9ffb4ebb7d0b7a14f
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:47Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work.md
+**Context**: inception > units-generation > unit-of-work.md
+**Summary Authorization Id**: 7f6f14644429912a805fc89e4ff04f1465b94d8fc961a8f9ffb4ebb7d0b7a14f
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:26:49Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work.md
+**Context**: inception > units-generation > unit-of-work.md
+**Summary Authorization Id**: 7f6f14644429912a805fc89e4ff04f1465b94d8fc961a8f9ffb4ebb7d0b7a14f
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-28T08:26:58Z
+**Event**: HUMAN_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: person
+**Source**: typed
+**Message Id**: 7a5119be
+**Open Questions**: 9847549c
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md","entries":{"Q1":"c73c1db860c2658e","Q2":"d3e670e4b0bee49f","Q3":"4ecd6d899218fa0d","Q4":"e1cd4631f70504df","Consolidated Summary Confirmation":"cd583af0a4696056"}}
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-28T08:27:22Z
+**Event**: HUMAN_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: person
+**Source**: typed
+**Message Id**: 03ff524a
+**Open Questions**: 9847549c
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md","entries":{"Q1":"c73c1db860c2658e","Q2":"d3e670e4b0bee49f","Q3":"4ecd6d899218fa0d","Q4":"e1cd4631f70504df","Consolidated Summary Confirmation":"cd583af0a4696056"}}
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-28T08:27:27Z
+**Event**: HOST_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: host
+**Reason**: peer
+**Source**: record
+**Message Id**: 03ff524a
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-28T08:27:43Z
+**Event**: HUMAN_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: person
+**Source**: typed
+**Message Id**: 31c0a794
+**Open Questions**: 9847549c
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md","entries":{"Q1":"c73c1db860c2658e","Q2":"d3e670e4b0bee49f","Q3":"4ecd6d899218fa0d","Q4":"e1cd4631f70504df","Consolidated Summary Confirmation":"cd583af0a4696056"}}
+
+---
+
+## Summary Confirmation Recorded
+**Timestamp**: 2026-12-28T08:27:50Z
+**Event**: SUMMARY_CONFIRMATION_RECORDED
+**Stage**: functional-design
+**Details**: Looks correct
+**Checkpoint**: Consolidated Summary Confirmation
+**Questions File**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-design-questions.md
+**Questions SHA-256**: 10fb3d122a6be55bdc656c45b1a3b1e76308d7c02b84e4b54744374c411a8c63
+**Hash Scope**: confirmed-content-v2
+**Unit**: u1-report-to-split
+**Message Id**: 31c0a794
+**Person Reply**: <wake reason="mention" current-time="2026-12-28T08:26:19Z">\n  <project id="chan_01WWPL19eafRtG9h12WMr55S" type="project">\n    <thread ts="cmsg_01WWPL19eafRtG9h12WMr55S4NnMjnSoHqAy9e922MWad4">\n      <message trigger="true" from="human" trust="principal" author-id="user_01Ex5j8Dr7PiajRVHFF7PrXB" id="cmsg_01WWPL19eafRtG9h12WMr55SLDGndfYpcpeqUTvYsov3Jf" sent-at="2026-12-28T08:26:19Z" mention="true">Looks correct.</message>\n    </thread>\n  </project>\n</wake>
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+**Git Name**: Anton Asnitsky
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-28T08:30:06Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/entities.md
+**Context**: construction > u1-report-to-split > functional-design > entities.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-28T08:31:33Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/rules.md
+**Context**: construction > u1-report-to-split > functional-design > rules.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-28T08:32:37Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Session Compacted
+**Timestamp**: 2026-12-28T08:32:41Z
+**Event**: SESSION_COMPACTED
+**Current Stage**: functional-design
+**State Validity**: valid
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:33:08Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/memory.md
+**Context**: construction > u1-report-to-split > functional-design > memory.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:33:10Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/memory.md
+**Context**: construction > u1-report-to-split > functional-design > memory.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:33:13Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/memory.md
+**Context**: construction > u1-report-to-split > functional-design > memory.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:33:17Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/traceability.json
+**Context**: construction > u1-report-to-split > functional-design > traceability.json
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-28T08:33:20Z
+**Event**: SENSOR_FIRED
+**Fire id**: 1902e264
+**Sensor ID**: required-sections
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/entities.md
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-28T08:33:21Z
+**Event**: SENSOR_PASSED
+**Fire id**: 1902e264
+**Sensor ID**: required-sections
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/entities.md
+**Duration ms**: 416
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-28T08:33:21Z
+**Event**: SENSOR_FIRED
+**Fire id**: c97cfc31
+**Sensor ID**: required-sections
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/rules.md
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-28T08:33:22Z
+**Event**: SENSOR_PASSED
+**Fire id**: c97cfc31
+**Sensor ID**: required-sections
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/rules.md
+**Duration ms**: 451
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-28T08:33:22Z
+**Event**: SENSOR_FIRED
+**Fire id**: 0acbc305
+**Sensor ID**: required-sections
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-28T08:33:23Z
+**Event**: SENSOR_PASSED
+**Fire id**: 0acbc305
+**Sensor ID**: required-sections
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Duration ms**: 422
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-28T08:33:23Z
+**Event**: SENSOR_FIRED
+**Fire id**: 3b087e29
+**Sensor ID**: required-sections
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/traceability.json
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-28T08:33:24Z
+**Event**: SENSOR_PASSED
+**Fire id**: 3b087e29
+**Sensor ID**: required-sections
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/traceability.json
+**Duration ms**: 433
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-28T08:33:24Z
+**Event**: SENSOR_FIRED
+**Fire id**: 2d73895a
+**Sensor ID**: upstream-coverage
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/entities.md
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-28T08:33:25Z
+**Event**: SENSOR_PASSED
+**Fire id**: 2d73895a
+**Sensor ID**: upstream-coverage
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/entities.md
+**Duration ms**: 425
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-28T08:33:25Z
+**Event**: SENSOR_FIRED
+**Fire id**: 5d73b4b5
+**Sensor ID**: traceability
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/traceability.json
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-28T08:33:26Z
+**Event**: SENSOR_PASSED
+**Fire id**: 5d73b4b5
+**Sensor ID**: traceability
+**Stage slug**: functional-design
+**Unit**: u1-report-to-split
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/traceability.json
+**Duration ms**: 474
+
+---
+
+## Review Requested
+**Timestamp**: 2026-12-28T08:33:26Z
+**Event**: REVIEW_REQUESTED
+**Stage**: functional-design
+**Reviewer**: aidlc-architecture-reviewer-agent
+**Unit**: u1-report-to-split
+**Iteration**: 1
+**Artifact Fingerprint**: sha256:75b9211cee6f2bdbb822a46eebce536ec5fa3e5375f9b7fad5ae5fc2a1ed4f5f
+**Request Id**: review:fbd61be4a439e6a8f80b8a1dfe4cb698
+**Review File**: .aidlc-engine/reviews/functional-design/units/u1-report-to-split/693245b1b5c3fb19/1.fbd61be4a439e6a8f80b8a1dfe4cb698.review.md
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-28T08:33:47Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: unknown
+**Agent ID**: a1d35a3f43cc1a78d
+**Message**: <summary>\n## 1. Primary Request and Intent\n\nAnton (they/them; GitHub `anton-asnitsky`) runs the AI-DLC run **`261227-fault-to-split`** here (repo `D:\Git\FairShare`, this Windows PC, over Remote Contr
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-28T08:33:49Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/.aidlc-engine/reviewer-dispatch.json
+**Context**: .aidlc-engine > reviewer-dispatch.json
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-28T08:33:51Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-architecture-reviewer-agent
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-28T08:33:58Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: reviewer-scope
+**Authority**: instruction
+**Grant**: none
+**Actor**: subagent
+**Stage**: functional-design
+**Tool**: Glob
+**Details**: . (unit u1-report-to-split)
+
+---
+
+## Guard Stood Aside
+**Timestamp**: 2026-12-28T08:33:58Z
+**Event**: GUARD_STOOD_ASIDE
+**Guard**: reviewer-scope
+**Authority**: instruction
+**Grant**: none
+**Actor**: subagent
+**Stage**: functional-design
+**Tool**: Glob
+**Details**: . (unit u1-report-to-split)
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-28T08:34:26Z
+**Event**: SENSOR_FIRED
+**Fire id**: 11d651e0
+**Sensor ID**: traceability
+**Stage slug**: functional-design
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/traceability.json
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-28T08:34:27Z
+**Event**: SENSOR_PASSED
+**Fire id**: 11d651e0
+**Sensor ID**: traceability
+**Stage slug**: functional-design
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/traceability.json
+**Duration ms**: 457
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-28T08:36:19Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/.aidlc-engine/reviews/functional-design/units/u1-report-to-split/693245b1b5c3fb19/1.fbd61be4a439e6a8f80b8a1dfe4cb698.review.md
+**Context**: .aidlc-engine > reviews > functional-design > units > u1-report-to-split > 693245b1b5c3fb19 > 1.fbd61be4a439e6a8f80b8a1dfe4cb698.review.md
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-28T08:36:27Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: aidlc-architecture-reviewer-agent
+**Agent ID**: af6c2e7d49f8f0f96
+**Message**: **Reviewer:** aidlc-architecture-reviewer-agent\n\n**Verdict: NOT-READY** (2 Critical, 4 Major, 6 Minor)\n\nReview written to `<project-dir>\aidlc\spaces\default\intents\261227-fault-to-split\.aidlc-en
+**Review File Digest**: .aidlc-engine/reviews/functional-design/units/u1-report-to-split/693245b1b5c3fb19/1.fbd61be4a439e6a8f80b8a1dfe4cb698.review.md=c1801464522b8c126fcdd5e758302b871d910be16a89ec6d8ba5c87f15c91183
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-28T08:36:28Z
+**Event**: HOST_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: host
+**Reason**: claude agent message
+**Source**: template
+
+---
+
+## Review Completed
+**Timestamp**: 2026-12-28T08:36:34Z
+**Event**: REVIEW_COMPLETED
+**Stage**: functional-design
+**Reviewer**: aidlc-architecture-reviewer-agent
+**Unit**: u1-report-to-split
+**Iteration**: 1
+**Verdict**: NOT-READY
+**Review Verdict Dictated**: no
+**Request Fingerprint**: sha256:75b9211cee6f2bdbb822a46eebce536ec5fa3e5375f9b7fad5ae5fc2a1ed4f5f
+**Artifact Fingerprint**: sha256:75b9211cee6f2bdbb822a46eebce536ec5fa3e5375f9b7fad5ae5fc2a1ed4f5f
+**Request Id**: review:fbd61be4a439e6a8f80b8a1dfe4cb698
+**Review Record**: .aidlc-engine/reviews/functional-design/units/u1-report-to-split/693245b1b5c3fb19/1.json
+**Review Record Digest**: sha256:31eba69ce810019130e22c0070dd6a943bee8e1a558a47e7f89e671ea9e0750f
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:37:27Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/entities.md
+**Context**: construction > u1-report-to-split > functional-design > entities.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:37:29Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/entities.md
+**Context**: construction > u1-report-to-split > functional-design > entities.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:37:31Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/entities.md
+**Context**: construction > u1-report-to-split > functional-design > entities.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:37:34Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/entities.md
+**Context**: construction > u1-report-to-split > functional-design > entities.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:37:36Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/entities.md
+**Context**: construction > u1-report-to-split > functional-design > entities.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:38:46Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/rules.md
+**Context**: construction > u1-report-to-split > functional-design > rules.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:38:48Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/rules.md
+**Context**: construction > u1-report-to-split > functional-design > rules.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:38:51Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/rules.md
+**Context**: construction > u1-report-to-split > functional-design > rules.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:38:53Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/rules.md
+**Context**: construction > u1-report-to-split > functional-design > rules.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:38:56Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/rules.md
+**Context**: construction > u1-report-to-split > functional-design > rules.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:38:58Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/rules.md
+**Context**: construction > u1-report-to-split > functional-design > rules.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:00Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/rules.md
+**Context**: construction > u1-report-to-split > functional-design > rules.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:03Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/inception/requirements-analysis/requirements.md
+**Context**: inception > requirements-analysis > requirements.md
+**Summary Authorization Id**: 71ea9b9dac2d7dcbbe5b57c8a5789d14c71156a8b88fcf864267a551d20a3c9e
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:05Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:08Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:10Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:12Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:15Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:17Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:20Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:22Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:24Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:27Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:29Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:31Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Artifact Updated
+**Timestamp**: 2026-12-28T08:39:34Z
+**Event**: ARTIFACT_UPDATED
+**Tool**: Edit
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/functional-spec.md
+**Context**: construction > u1-report-to-split > functional-design > functional-spec.md
+**Summary Authorization Id**: 3225e0b73eff7f05d6c8d045f15f1dcc60ba1fe5c11f2f644a5022545239de12
+
+---
+
+## Sensor Fired
+**Timestamp**: 2026-12-28T08:39:47Z
+**Event**: SENSOR_FIRED
+**Fire id**: 8068d639
+**Sensor ID**: traceability
+**Stage slug**: functional-design
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/traceability.json
+
+---
+
+## Sensor Passed
+**Timestamp**: 2026-12-28T08:39:47Z
+**Event**: SENSOR_PASSED
+**Fire id**: 8068d639
+**Sensor ID**: traceability
+**Stage slug**: functional-design
+**Output path**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/functional-design/traceability.json
+**Duration ms**: 434
+
+---
+
+## Review Requested
+**Timestamp**: 2026-12-28T08:39:49Z
+**Event**: REVIEW_REQUESTED
+**Stage**: functional-design
+**Reviewer**: aidlc-architecture-reviewer-agent
+**Unit**: u1-report-to-split
+**Iteration**: 2
+**Artifact Fingerprint**: sha256:2e10ae651c7c90f9d5e5dcee63e5d84346ba07720fc1e88f52d061e858b3c806
+**Request Id**: review:d3227d88696cf7cff3ed557402cf1d80
+**Review File**: .aidlc-engine/reviews/functional-design/units/u1-report-to-split/693245b1b5c3fb19/2.d3227d88696cf7cff3ed557402cf1d80.review.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-28T08:40:01Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/.aidlc-engine/reviewer-dispatch.json
+**Context**: .aidlc-engine > reviewer-dispatch.json
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-28T08:40:10Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: aidlc-architecture-reviewer-agent
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-28T08:40:37Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: fairshare-integration-senior-n8n
+
+---
+
+## Subagent Dispatched
+**Timestamp**: 2026-12-28T08:40:37Z
+**Event**: SUBAGENT_DISPATCHED
+**Agent Type**: fairshare-backend-senior-python
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-28T08:42:20Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: fairshare-backend-senior-python
+**Agent ID**: aa9426c7b6fadf5b8
+**Message**: Advice only: I wrote and installed nothing. I checked the design files, the versions and the running containers. NocoDB and Gemini behaviour marked (V) is from memory; verify it in step 1.\n\n## 1. Layo
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-28T08:42:21Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/.aidlc-engine/reviews/functional-design/units/u1-report-to-split/693245b1b5c3fb19/2.d3227d88696cf7cff3ed557402cf1d80.review.md
+**Context**: .aidlc-engine > reviews > functional-design > units > u1-report-to-split > 693245b1b5c3fb19 > 2.d3227d88696cf7cff3ed557402cf1d80.review.md
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-28T08:42:21Z
+**Event**: HOST_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: host
+**Reason**: claude agent message
+**Source**: template
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-28T08:42:28Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: aidlc-architecture-reviewer-agent
+**Agent ID**: a28dbcbbc6cab5f22
+**Message**: **Reviewer:** aidlc-architecture-reviewer-agent\n\n**Verdict: READY** (iteration 2; 0 Critical, 1 Major, 3 Minor open)\n\nAll twelve prior findings, R-01 to R-12, are resolved. I did not re-run the tracea
+**Review File Digest**: .aidlc-engine/reviews/functional-design/units/u1-report-to-split/693245b1b5c3fb19/2.d3227d88696cf7cff3ed557402cf1d80.review.md=773f49cf657f269691e8cc8a384ec3f366fadf4e0bbe7411a5cf07689edc27a0
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-28T08:42:29Z
+**Event**: HOST_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: host
+**Reason**: claude agent message
+**Source**: template
+
+---
+
+## Review Completed
+**Timestamp**: 2026-12-28T08:42:36Z
+**Event**: REVIEW_COMPLETED
+**Stage**: functional-design
+**Reviewer**: aidlc-architecture-reviewer-agent
+**Unit**: u1-report-to-split
+**Iteration**: 2
+**Verdict**: READY
+**Review Verdict Dictated**: no
+**Request Fingerprint**: sha256:2e10ae651c7c90f9d5e5dcee63e5d84346ba07720fc1e88f52d061e858b3c806
+**Artifact Fingerprint**: sha256:2e10ae651c7c90f9d5e5dcee63e5d84346ba07720fc1e88f52d061e858b3c806
+**Request Id**: review:d3227d88696cf7cff3ed557402cf1d80
+**Review Record**: .aidlc-engine/reviews/functional-design/units/u1-report-to-split/693245b1b5c3fb19/2.json
+**Review Record Digest**: sha256:8a40a7857a885d0e86f84985261dbdd84edc41f6addf4685f28212a8a3bd2fe1
+
+---
+
+## Unit Started
+**Timestamp**: 2026-12-28T08:42:47Z
+**Event**: UNIT_STARTED
+**Stage**: functional-design
+**Unit**: u1-report-to-split
+**Run floor**: WORKFLOW_STARTED:2026-12-27T15:44:29Z#1
+
+---
+
+## Unit Completed
+**Timestamp**: 2026-12-28T08:42:48Z
+**Event**: UNIT_COMPLETED
+**Stage**: functional-design
+**Unit**: u1-report-to-split
+**Run floor**: WORKFLOW_STARTED:2026-12-27T15:44:29Z#1
+
+---
+
+## Subagent Completed
+**Timestamp**: 2026-12-28T08:43:10Z
+**Event**: SUBAGENT_COMPLETED
+**Agent Type**: fairshare-integration-senior-n8n
+**Agent ID**: a1b001c85e9ff652b
+**Message**: **n8n advice for U1.** I read the public n8n 2.45.7 source and ran `docker inspect`; nothing was run in n8n. "Live" means unproven until tested there.\n\n**Two findings that change the plan**\n- **n8n ha
+
+---
+
+## Host Turn
+**Timestamp**: 2026-12-28T08:43:11Z
+**Event**: HOST_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: host
+**Reason**: claude agent message
+**Source**: template
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-28T08:43:17Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Guard**: plan-approval-guard
+**Reason**: plan-approval
+**Tool**: Bash
+**Target**: R=aidlc/spaces/default/intents/261227-fault-to-split; grep -niE "hebrew|english|urgen|language" $R/inception/requirements-analysis/requirements.md $R/constructi
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Stage**: code-generation
+**Unit**: u1-report-to-split
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-28T08:44:41Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/code-generation/code-generation-plan.md
+**Context**: construction > u1-report-to-split > code-generation > code-generation-plan.md
+
+---
+
+## Artifact Created
+**Timestamp**: 2026-12-28T08:44:51Z
+**Event**: ARTIFACT_CREATED
+**Tool**: Write
+**File**: <project-dir>/aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/code-generation/unit-test-instructions.md
+**Context**: construction > u1-report-to-split > code-generation > unit-test-instructions.md
+
+---
+
+## Question Asked
+**Timestamp**: 2026-12-28T08:44:57Z
+**Event**: QUESTION_ASKED
+**Question Id**: 2f31d957
+**Question Type**: plan-approval
+**Question Chat**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Question Shows**: sha256:69015d052b36a917adfc2c2e81a0a0dd7fe880bf224fb5d2059ebd92558805fd
+**Stage**: code-generation
+**Unit**: u1-report-to-split
+**Ask Id**: 1d070a559d5895b8ee07ce9f3452bf4a
+**Options**: ["Approve Plan","Request Changes","I'll edit the files"]
+**Question Text SHA-256**: 65dc1747f370487a71957152d62b19ca306bfc65cd8976cd23249e82fd3ba5a4
+**Questions File**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/code-generation/code-generation-questions.md
+
+---
+
+## Human Turn
+**Timestamp**: 2026-12-28T08:52:35Z
+**Event**: HUMAN_TURN
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Origin**: person
+**Source**: typed
+**Message Id**: 3b5c5ba9
+**Open Questions**: 2f31d957
+**Questions Digest**: {"file":"aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/code-generation/code-generation-questions.md","entries":{"Plan Approval":"9796dc9c9e7f0531"}}
+
+---
+
+## Plan Approval Recorded
+**Timestamp**: 2026-12-28T08:52:41Z
+**Event**: PLAN_APPROVAL_RECORDED
+**Stage**: code-generation
+**Details**: Approve Plan
+**Checkpoint**: plan-approval
+**Plan Target**: unit:u1-report-to-split
+**Intent**: 01a2b82c-be11-77a9-9ffa-755fd8618bff
+**Directive Epoch**: sha256:6043b229e50d6790e228ad9b7cc0c1cc929cda314269b72d7db1dc0704a8b158
+**Run floor**: WORKFLOW_STARTED:2026-12-27T15:44:29Z#1
+**Approval Fingerprint**: sha256:v3:69e4dae887479c04c2e9827cf453c1639ec80d78ab96ec01eaedd1288cf1f413
+**Questions File**: aidlc/spaces/default/intents/261227-fault-to-split/construction/u1-report-to-split/code-generation/code-generation-questions.md
+**Questions SHA-256**: 6bd26922b8d80460441abefc8d147edfce4c56512daf2c5e64475da4beca03dc
+**Prompt SHA-256**: 1fd64f906859a104aefa14845f00fcfc1c52fefc787b4b085b691e914b9c16b0
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Asked By**: engine
+**Person Reply**: <wake reason="mention" current-time="2026-12-28T08:52:34Z">\n  <project id="chan_01WWPL19eafRtG9h12WMr55S" type="project">\n    <thread ts="cmsg_01WWPL19eafRtG9h12WMr55S4NnMjnSoHqAy9e922MWad4">\n      <message trigger="true" from="human" trust="principal" author-id="user_01Ex5j8Dr7PiajRVHFF7PrXB" id="cmsg_01WWPL19eafRtG9h12WMr55SMcbU5SH5AYxhnKCU9YHFqe" sent-at="2026-12-28T08:52:34Z" mention="true">Approve Plan. Yes, commit and push the design and the code plan to first-release.</message>\n    </thread>\n  </project>\n</wake>
+**Message Id**: 3b5c5ba9
+**Unit**: u1-report-to-split
+**Git Name**: Anton Asnitsky
+
+---
+
+## Plan Approval Blocked
+**Timestamp**: 2026-12-28T08:53:09Z
+**Event**: PLAN_APPROVAL_BLOCKED
+**Guard**: plan-approval-guard
+**Reason**: plan-approval
+**Tool**: Bash
+**Session**: 67af5d0b-f7c2-481f-87e0-f99137f46e1b
+**Stage**: code-generation
+**Unit**: (missing marker)
+
+---
