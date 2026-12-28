@@ -31,7 +31,7 @@ URL = "http://127.0.0.1:8000"
 START = """
 import json, sys, httpx
 from fairshare import ai_assistant, api
-answer = {"isFault": True, "place": "roof", "apartment": None, "fault": "leak", "urgency": "normal"}
+answer = {"isFault": True, "place": "roof", "placeWords": "The roof", "fault": "leak", "urgency": "normal"}
 def reply(request):
     parts = [{"text": json.dumps(answer)}]
     return httpx.Response(200, json={"candidates": [{"content": {"parts": parts}}]})

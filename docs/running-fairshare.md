@@ -2,7 +2,7 @@
 
 How to set up, start, demonstrate and repair piece 1: from a fault report to ten confirmed charges. All data is invented.
 
-Nothing in n8n has been tried live yet. The first thing to test is [whether n8n reaches the service](#5-check-that-n8n-reaches-the-service).
+Tried live on 28 December 2026 with n8n 3.7.6, Telegram and Gemini: a report with its place, approval, price, shares, charges, an old button, closing, a covered lift fault and an emergency. The question "Where is it?" failed at first, because the model guessed the place. It was corrected and works since the same day. On another PC, first test [whether n8n reaches the service](#5-check-that-n8n-reaches-the-service).
 
 ## What runs where
 
@@ -11,7 +11,7 @@ Nothing in n8n has been tried live yet. The first thing to test is [whether n8n 
 | FairShare service | Docker, project `fairshare` | `127.0.0.1:8040` |
 | NocoDB, the tables | Docker, project `fairshare` | <http://127.0.0.1:18090> |
 | Private store: linked accounts, waiting messages | Docker volume `fairshare_private_data` | none |
-| Four flows | The n8n that already runs | none |
+| Four flows, and an optional fifth | The n8n that already runs | none |
 
 There can be a second copy for the test bot, with its own data. Add `-Copy test` to any script. It uses `.env.test`, `private\links.test.json` and the ports 8041 and 18091.
 
@@ -44,7 +44,7 @@ Leave the second one empty for now. Step 2 shows how to find the number.
 6. Do step 5 again for each resident who takes part.
 7. Archive the flow, then delete it.
 8. Put the committee head's number in `.env`, at `COMMITTEE_HEAD_TELEGRAM_ID`. The residents' numbers belong in the file of step 3.
-9. The committee head must open the bot and press **Start** before the first report. Otherwise Telegram does not let the bot write to them, and the first proposal is lost.
+9. The committee head must open the bot and press **Start** before the first report. Otherwise Telegram does not let the bot write to them, and the first proposal arrives late.
 
 ### 3. Residents
 
@@ -55,6 +55,8 @@ Write `private\links.json`. This folder never goes into Git. The residents are `
   { "telegramAccount": "PUT_THE_NUMBER_HERE", "residentId": "res-04" }
 ]
 ```
+
+The list can stay empty (`[]`) at first. Add accounts later and run `scripts\load.ps1` again.
 
 An account belongs to one resident. The committee head can also be linked, and then plays both roles.
 
@@ -80,7 +82,7 @@ If there is no connection, stop here. n8n shares the network of another containe
 ### 6. Import the flows
 
 1. In n8n, make a data table named `fairshare_log` with the columns `loggedAt` (date), `step` (text) and `reason` (text).
-2. For each of these files from `flows\u1\demo\`, make a new empty flow, import the file into it from the menu, and save: `deliver.json`, `messages.json`, `timer.json`, `health.json`.
+2. For each of these files from `flows\u1\demo\`, make a new empty flow, import the file into it from the menu (**Import JSON** in n8n 3, **Import**, **From file** in n8n 2), and save: `deliver.json`, `messages.json`, `timer.json`, `health.json`.
 3. In every flow, open **every** Telegram node, also the Telegram Trigger, and check that the bot is `FairShare bot`. n8n fills in the newest bot by itself, and that can be the wrong one.
 4. In every flow, open every HTTP Request node and choose `FairShare service`.
 5. In **Messages**, **Timer** and **Health**, open the node **Settings** and put the committee head's number in `committeeHeadChat`.
@@ -96,6 +98,10 @@ The import does not bring these settings along. Without them n8n keeps the texts
 | Save successful production executions | Do not save |
 | Save manual executions | Do not save |
 | Save execution progress | Do not save |
+
+n8n hides these runs at once, but keeps their content in its own database for at least another hour. With its usual settings it is removed after 60 to 75 minutes.
+
+A flow that you run by hand in the editor is still kept for you alone for a while, usually about an hour. So do not run Messages by hand with a real person's message.
 
 ### 8. Publish and check
 
