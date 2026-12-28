@@ -1,0 +1,24 @@
+## Review
+
+**Verdict:** READY
+**Reviewer:** aidlc-architecture-reviewer-agent
+**Date:** 2026-12-27
+**Iteration:** 1
+**Verdict Dictated:** no
+
+### Findings
+
+| ID | Severity | Location | Finding | Required action | Status |
+|---|---|---|---|---|---|
+| R-01 | Major | aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work.md > U2 Constraints and notes (second bot); U1 Responsibilities | Testing piece 2 while piece 1 keeps working needs two copies running on one PC. The approved design says only one copy of the service may run (decision ADR-003), and nothing in piece 1 prepares a second copy. If the bot, data location or flow addresses are fixed in piece 1, piece 2 needs rework or disturbs the working version. | Add to U1: the bot, data stores and flow addresses are settings, so a separate test copy (own flows, service and data) can run beside the demo. State that "one copy" means one copy per set of data. | New |
+| R-02 | Major | aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work.md > Risks | 30 December is three days away. Piece 1 is very large, and its design steps and approvals also have to fit in those days. The real connections are first tried on 29 December. The only fallback is moving the restore test, which saves very little, so the plan reads safer than it is. | Say plainly that 30 December may slip. Name what happens then, for example piece 1 finishes by 1 January using the spare days of 4 to 10 January. Try the real connections on 28 December if the bots exist by then. | New |
+| R-03 | Minor | aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work.md > Which parts belong where (ConversationRouter) | The emergency alert must show the sender's apartment or "not signed in" (FR5.4). The design gets this by asking the Python service, but piece 1's list of what that service handles leaves it out. | Add "give the sender's apartment for an emergency alert" to the U1 column, and add the apartment to the "I smell gas" demo row. | New |
+| R-04 | Minor | aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work.md > Quality requirements per unit | Keeping keys out of logs and saved flow runs (NFR5) is checked only in piece 2. Real keys and report texts already pass through the shared n8n in piece 1. | Add to U1: turn off saving of message contents in the flow history, and check that no key appears in logs or saved runs. Leave the sign-in code check in U2. | New |
+| R-05 | Minor | aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work-dependency.md > Where the units meet (Messages between n8n and Python) | "New fields are only added" understates piece 2. It also adds new calls and messages: sending code emails, saving an emergency and "Open a case". "Open a case" also depends on a Telegram behaviour that the design says to try on 29 December, which the unit plan does not mention. | Write "new fields, buttons and calls are added; existing ones do not change", and add the "Open a case" check to the 29 December test list. | New |
+| R-06 | Minor | aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work.md > U2 Constraints and notes (Gmail) | The requirements say to settle by 29 December whether Gmail can be limited to sending. The plan drops that date and leaves Gmail out of the 29 December test, although sign-in is the first job of piece 2. | Add the Gmail check, with its 29 December date, to the connection tests. | New |
+| R-07 | Minor | aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work.md > U1 Responsibilities (Reports) | Piece 1 asks "where is it?" but the 30-minute limit comes in piece 2. A question left unanswered stays open, so a later new report can be taken as its answer, for example during the demo. | Either build the 30-minute limit in U1, or give U1 a simple way to clear an old question, and say which. | New |
+| R-08 | Minor | aidlc/spaces/default/intents/261227-fault-to-split/inception/units-generation/unit-of-work.md > Tested automatically in U1 | The design says the AI never picks "lift repair outside the contract", and "Correct" comes in piece 2. The lift repair split (AC2) therefore cannot start from a report in piece 1; only the calculation and later steps can be tested. | Say that the U1 test starts from a case the test prepares, and that AC2 from a real report is proved in U2. | New |
+
+### Summary
+
+The split is sound: piece 1 runs from report to resident message without piece 2, the two units have no circular dependency, and all 66 functional requirements are placed in a unit with none lost. Before approving, weigh the two-copies gap and the tight 30 December date. No validation tool was run, so these findings come from reading the documents.
