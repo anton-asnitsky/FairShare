@@ -1,4 +1,4 @@
-"""ConversationRouter: decides what a message means, once, and has it done (workflows 3, 5 and 7).
+"""ConversationRouter: decides what a message means, once, and has it done (workflows 3, 5, 7, 12 to 14, 16, 17).
 
 The meaning is saved with the message key before anything else changes (BR11.2). A repeat, and the
 work after a crash, do the same again; every step looks first whether its result is already there.
@@ -7,14 +7,16 @@ work after a crash, do the same again; every step looks first whether its result
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import datetime
 from enum import StrEnum
 
 from fairshare import texts
-from fairshare.case_manager import CaseFile, CaseManager, NextStep, Parts, next_step
+from fairshare.case_manager import STEPS, Answer, CaseFile, CaseManager, NextStep, Parts, next_step
 from fairshare.cost_splitter import parse_price
+from fairshare.identity import SignIn, read_address, read_code
 from fairshare.logs import log_failure
 from fairshare.model import (
+    MAX_REASON,
     AnswerMeaning,
     AwaitedInput,
     AwaitedKind,
@@ -22,13 +24,17 @@ from fairshare.model import (
     Case,
     CaseEvent,
     CaseState,
+    DraftKind,
     EventAction,
+    Fault,
     HandledMessage,
     HandledResult,
     HandledStatus,
     Meaning,
     MessageKind,
     OutgoingMessage,
+    Payer,
+    Place,
     ProposalStatus,
     Report,
     SplitStatus,
@@ -38,9 +44,37 @@ from fairshare.model import (
 )
 from fairshare.outbox import About
 
-WAITING_TIME = timedelta(minutes=30)
-BUTTON = re.compile(r"([a-z]{1,20}):([1-9]\d{0,8})(?::([1-9]\d{0,8}))?", re.ASCII)
+BUTTON = re.compile(r"([a-z]{1,20}):([1-9]\d{0,8})(?::([1-9]\d{0,8}))?(?::([A-Za-z0-9]{1,30}))?", re.ASCII)
+# "Open a case" names an emergency by the key of its message, not a case.
+OPEN_BUTTON = re.compile(rf"{ButtonAction.OPEN}:(tg-[0-9]{{1,20}})")
+# The fourth part of a button value: what was chosen from a list (BR8.14).
+CHOICES = {
+    ButtonAction.SET_PLACE: {texts.KEEP, *Place} - {Place.UNKNOWN},
+    ButtonAction.SET_FAULT: {texts.KEEP, *Fault} - {Fault.UNKNOWN},
+    ButtonAction.SET_PAYER: {*Payer} - {Payer.UNCLEAR},
+    ButtonAction.SET_APARTMENT: {str(number) for number in range(1, 11)},
+}
 FROM_REPORTS = (Meaning.REPORT, Meaning.PLACE_ANSWER)
+AWAITED_TEXTS = {
+    AwaitedKind.PRICE: Meaning.PRICE,
+    AwaitedKind.REASON: Meaning.REASON,
+    AwaitedKind.SHARES: Meaning.SHARES,
+}
+
+# A question is the last step of the press that leads to it, so with the question the press is done.
+QUESTIONS = (MessageKind.ASK_PRICE, MessageKind.CORRECT_STEP, MessageKind.ASK_REASON, MessageKind.ASK_SHARES)
+# These two are said first; the change ends right after them.
+ENDINGS = (MessageKind.NOTHING_CHANGED, MessageKind.DRAFT_CANCELLED)
+# Answers to an account that is not signed in and does not get any further.
+REFUSALS = (MessageKind.NOT_REGISTERED, MessageKind.TOO_MANY_CODES, MessageKind.WRONG_CODE)
+# Refused while a reason or shares are awaited for the case (BR8.22).
+NOT_DURING_A_CHANGE = (
+    ButtonAction.APPROVE,
+    ButtonAction.PRICE,
+    ButtonAction.CANCEL_PRICE,  # an old one would end the change without saying so
+    ButtonAction.CHANGE,
+    ButtonAction.CONFIRM,
+)
 
 
 class Result(StrEnum):
@@ -58,25 +92,30 @@ class Message:
     received_at: datetime
     text: str | None = None
     button: str | None = None
+    alert_text: str = ""  # only with "Open a case": the alert as Telegram returned it
 
 
 @dataclass(frozen=True)
 class Press:
     action: ButtonAction
-    case_id: int
-    number: int | None
+    case_id: int | None
+    number: int | None = None
+    choice: str | None = None
+    emergency: str = ""  # only for "Open a case": the key of the emergency message
 
 
 START = "/start"  # sent by Telegram's Start button; says nothing about a fault
 
 
 class ConversationRouter:
-    def __init__(self, parts: Parts, cases: CaseManager) -> None:
+    def __init__(self, parts: Parts, cases: CaseManager, sign_in: SignIn) -> None:
         self._parts = parts
+        self._sign_in = sign_in
         self._store = parts.store
+        self._waiting = parts.waiting
         self._cases = cases
 
-    # --- E1, E2, E3 ------------------------------------------------------------------------------
+    # --- E1, E2, E3, E8 --------------------------------------------------------------------------
 
     def submit(self, message: Message) -> Result:
         """E1. Never waits for the AI model."""
@@ -98,9 +137,13 @@ class ConversationRouter:
     def carry_on(self, message_key: str) -> bool:
         """E2. True if nothing is left to do, False if the timer has to finish it."""
         handled = self._store.get(HandledMessage, messageKey=message_key)
-        if handled is None or handled.status == HandledStatus.FINISHED or handled.reportId is None:
+        if handled is None or handled.status == HandledStatus.FINISHED:
             return True
-        return self.advance(handled.reportId)
+        if handled.reportId is not None:
+            return self.advance(handled.reportId)
+        if handled.meaning not in (Meaning.BUTTON, Meaning.REASON):
+            return True
+        return self._cases.progress.advance(handled.caseId or 0)
 
     def sender(self, account: str) -> tuple[bool, int | None]:
         """E3. Whether the account is signed in, and its apartment."""
@@ -108,16 +151,25 @@ class ConversationRouter:
         apartment = self._parts.identity.apartment_of(resident_id) if resident_id else None
         return apartment is not None, apartment
 
-    # --- What a message means (BR8.10) -----------------------------------------------------------
+    def save_emergency(self, message: Message, alerted_at: datetime | None) -> None:
+        """E8. The apartment comes from the account, never from the call (BR5.6)."""
+        with self._store.one_change():
+            _, apartment = self.sender(message.account)
+            self._cases.emergencies.save(message.key, message.text or "", apartment, message.received_at, alerted_at)
+
+    # --- What a message means (BR8.10, now BR8.20) -----------------------------------------------
 
     def _first_time(self, message: Message, press: Press | None) -> Result:
         is_head = self._parts.identity.is_committee_head(message.account)
-        if press and not is_head:  # BR8.5: refused in one step, so nothing can be completed later
+        if press and not is_head:  # BR8.5, BR8.24: refused in one step, so nothing can be completed later
             log_failure("button", f"{press.action} refused: not the committee head", press.case_id)
             self._store.insert_once(self._finished(_button_message(message, press), HandledResult.REFUSED))
             return Result.REFUSED
         if is_head:
             self.finish_presses()
+        opened = self._cases.emergencies.case_of(press.emergency) if press and press.emergency else None
+        if press and opened:
+            return self._name_case(message, press, opened)
         handled = _button_message(message, press) if press else self._meaning_of_text(message, is_head)
         self._store.insert_once(handled)
         return self._work(handled, message, again=False)
@@ -132,20 +184,36 @@ class ConversationRouter:
                 receivedAt=message.received_at,
             )
 
-        price = self._awaited(message.account, AwaitedKind.PRICE) if is_head else None
-        if price and message.received_at <= price.expiresAt and not self._has_open_split(price.caseId or 0):
-            return means(Meaning.PRICE, case_id=price.caseId)
-        if self._parts.identity.resident_of(message.account) is None:
-            return means(Meaning.NOT_LINKED)
-        place = self._awaited(message.account, AwaitedKind.PLACE)
+        text, signed_in = message.text or "", self._parts.identity.resident_of(message.account) is not None
+        address, code = read_address(text), read_code(text)
+        if not signed_in and code and self._sign_in.is_right(message.account, code, message.received_at):
+            return means(Meaning.SIGN_IN_CODE)  # also while a price is awaited
+        awaited = self._awaited_from_head(message) if is_head else None
+        if awaited:
+            return means(AWAITED_TEXTS[AwaitedKind(awaited.kind)], case_id=awaited.caseId)
+        if not signed_in:  # BR3.4
+            return means(Meaning.SIGN_IN_EMAIL if address else Meaning.SIGN_IN_CODE if code else Meaning.NOT_LINKED)
+        if address or code:  # BR3.9: never a report, so it is not stored and no AI model sees it
+            return means(Meaning.ALREADY_SIGNED_IN)
+        place = self._waiting.awaited(message.account, AwaitedKind.PLACE)
         if place and message.received_at <= place.expiresAt and self.waits_for_place(place.reportId or ""):
             return means(Meaning.PLACE_ANSWER, report_id=place.reportId)
         return means(Meaning.REPORT, report_id=report_key(message.key))
 
-    def _has_open_split(self, case_id: int) -> bool:
-        """The price was already accepted, and only the end of the waiting was not saved."""
-        file = self._cases.file(case_id)
-        return file is not None and file.open_split is not None
+    def _awaited_from_head(self, message: Message) -> AwaitedInput | None:
+        """The price, reason or shares that this text answers. Usually one is awaited at a time (BR8.21)."""
+        for kind in AWAITED_TEXTS:
+            awaited = self._waiting.awaited(message.account, kind)
+            if awaited is None or message.received_at > awaited.expiresAt:
+                continue
+            file = self._cases.file(awaited.caseId or 0)
+            if file and file.is_being_changed:
+                # The change already counts, so a text cannot touch it any more (R-11).
+                self._store.remove(awaited)
+            elif kind != AwaitedKind.PRICE or file is None or file.open_split is None:
+                return awaited
+            # Otherwise the price was already accepted, and only the end of the waiting was not saved.
+        return None
 
     def waits_for_place(self, report_id: str) -> bool:
         report = self._store.get(Report, reportId=report_id)
@@ -168,26 +236,111 @@ class ConversationRouter:
                 report_id = handled.reportId or ""
                 if not self._cases.reports.save_answer(report_id, handled.messageKey, text, handled.receivedAt):
                     return self._finish(handled, HandledResult.NOT_SAVED)
-                self.end_waiting(AwaitedKind.PLACE, report_id=report_id)
+                self._waiting.end(AwaitedKind.PLACE, report_id=report_id)
                 return Result.MORE_WORK
             case Meaning.PRICE:
                 return self._finish(handled, self._price(handled, message))
+            case Meaning.SHARES:
+                return self._finish(handled, self._shares(handled, message))
+            case Meaning.REASON:
+                return self._finish_or_go_on(handled, self._reason(handled, message))
             case Meaning.BUTTON:
-                return self._finish(handled, self._press(handled, again))
-            case _:  # not linked: one fixed text and nothing else (BR3.1)
-                about = About(handled.messageKey)
-                self._parts.outbox.to_resident(
-                    MessageKind.NOT_REGISTERED, about, message.account, texts.not_registered()
-                )
+                press = _read_button(message.button or "")
+                return self._finish_or_go_on(handled, self._press(handled, press and press.choice, again))
+            case Meaning.OPEN_EMERGENCY:
+                return self._finish(handled, self._open_emergency(handled, message))
+            case Meaning.SIGN_IN_EMAIL:
+                return self._email_address(handled, message)
+            case Meaning.SIGN_IN_CODE:
+                return self._finish(handled, self._code(handled, message))
+            case Meaning.ALREADY_SIGNED_IN:
+                self._to_account(handled, message.account, MessageKind.SIGNED_IN, texts.signed_in())
+                return self._finish(handled, HandledResult.DONE)
+            case _:  # not linked: one fixed text and nothing else (BR3.4)
+                self._to_account(handled, message.account, MessageKind.NOT_REGISTERED, texts.not_registered())
                 return self._finish(handled, HandledResult.REFUSED)
+
+    def _to_account(self, handled: HandledMessage, account: str, kind: MessageKind, text: str) -> None:
+        self._parts.outbox.to_resident(kind, About(handled.messageKey), account, text)
 
     def _finish(self, handled: HandledMessage, result: HandledResult) -> Result:
         self._store.update(self._finished(handled, result))
         return Result.NOT_SAVED if result is HandledResult.NOT_SAVED else Result(result)
 
+    def _finish_or_go_on(self, handled: HandledMessage, result: HandledResult | None) -> Result:
+        """None: a correction counts now, and E2 or the timer applies it. The key stays open until then."""
+        return Result.MORE_WORK if result is None else self._finish(handled, result)
+
     def _finished(self, handled: HandledMessage, result: HandledResult) -> HandledMessage:
         now = self._parts.clock.now()
         return replace(handled, status=HandledStatus.FINISHED, result=result, handledAt=now)
+
+    # --- Signing in (workflow 12) ----------------------------------------------------------------
+
+    def _email_address(self, handled: HandledMessage, message: Message) -> Result:
+        """The email goes out after everything is saved, and nobody waits for it (BR3.5)."""
+        key, account, letter = handled.messageKey, message.account, None
+        if self._parts.identity.resident_of(account):  # signed in since the first try
+            self._to_account(handled, account, MessageKind.SIGNED_IN, texts.signed_in())
+            return self._finish(handled, HandledResult.DONE)
+        if self._sign_in.code_for(key) is None:
+            if self._sign_in.has_too_many(account):
+                self._to_account(handled, account, MessageKind.TOO_MANY_CODES, texts.too_many_codes())
+                return self._finish(handled, HandledResult.REFUSED)
+            letter = self._sign_in.issue(key, account, read_address(message.text or "") or "")
+        result = self._finish(handled, self._say_code_sent(handled))
+        if letter:
+            self._sign_in.send(letter)
+        return result
+
+    def _say_code_sent(self, handled: HandledMessage) -> HandledResult:
+        """What follows once the code is saved. The code record knows the account, so the timer can do it too."""
+        code = self._sign_in.code_for(handled.messageKey)
+        if code is None:
+            return HandledResult.NOT_SAVED
+        self._sign_in.cancel_earlier(code)
+        self._to_account(handled, code.telegramAccount, MessageKind.CODE_SENT, texts.code_sent())
+        return HandledResult.DONE
+
+    def _code(self, handled: HandledMessage, message: Message) -> HandledResult:
+        """A wrong code is counted before the answer; every failure gets the same text (BR3.7)."""
+        account = message.account
+        if self._parts.outbox.is_prepared(MessageKind.WRONG_CODE, handled.messageKey):
+            return HandledResult.REFUSED
+        is_right = self._sign_in.is_right(account, read_code(message.text or "") or "", handled.receivedAt)
+        if self._parts.identity.resident_of(account) is None:
+            if not is_right:
+                self._sign_in.count_wrong(account)
+                self._to_account(handled, account, MessageKind.WRONG_CODE, texts.wrong_code())
+                return HandledResult.REFUSED
+            self._sign_in.link(account)  # from here on the sign-in counts
+        if is_right:
+            self._sign_in.use(account)
+        self._to_account(handled, account, MessageKind.SIGNED_IN, texts.signed_in())
+        return HandledResult.DONE
+
+    # --- "Open a case" on an alert (workflow 14) -------------------------------------------------
+
+    def _open_emergency(self, handled: HandledMessage, message: Message) -> HandledResult:
+        if self._parts.outbox.is_prepared(MessageKind.BUTTON_REFUSED, handled.messageKey):
+            return HandledResult.REFUSED
+        press, emergencies = _read_button(message.button or ""), self._cases.emergencies
+        key = press.emergency if press else ""
+        emergency = emergencies.find(key) or emergencies.save_from_alert(key, message.alert_text, handled.receivedAt)
+        if emergency is None:
+            self._to_head(MessageKind.BUTTON_REFUSED, About(handled.messageKey), texts.emergency_not_saved())
+            return HandledResult.REFUSED
+        self._cases.finish(emergencies.case_of(key) or emergencies.open_case(emergency))
+        return HandledResult.DONE
+
+    def _name_case(self, message: Message, press: Press, case_id: int) -> Result:
+        """A second press (BR5.7). Its key is saved last and at once as finished: so an open key of
+        such a press always means that the press itself has opened the case, or was still about to."""
+        self._cases.finish(case_id)
+        text = texts.emergency_has_case(case_id, self._cases.joining.last_of_chain(case_id))
+        self._to_head(MessageKind.BUTTON_REFUSED, About(message.key, case_id), text)
+        self._store.insert_once(self._finished(_button_message(message, press), HandledResult.REFUSED))
+        return Result.REFUSED
 
     # --- Price -----------------------------------------------------------------------------------
 
@@ -200,7 +353,7 @@ class ConversationRouter:
         file = self._cases.finish(case_id)
         if file is None or not any(split.priceKey == key for split in file.splits):
             if file is None or not self._cases.prices.accepts_price(file):
-                self.end_waiting(AwaitedKind.PRICE, case_id=case_id)
+                self._waiting.end(AwaitedKind.PRICE, case_id=case_id)
                 return self._refuse_button(handled, file)
             price = parse_price(message.text or "")
             if price is None:
@@ -208,65 +361,176 @@ class ConversationRouter:
                 self._to_head(MessageKind.PRICE_REFUSED, about, texts.price_refused(case_id))
                 return HandledResult.REFUSED
             self._cases.prices.save_split(file, price, key)
-        self.end_waiting(AwaitedKind.PRICE, case_id=case_id)
+        self._waiting.end(AwaitedKind.PRICE, case_id=case_id)
+        self._waiting.end_change(case_id)  # only lists were shown for it (BR8.22)
         return HandledResult.DONE
 
     def _ask_price(self, file: CaseFile, key: str) -> None:
         """Waits for the price of this case only (BR8.9), then asks for it."""
         chat = self._parts.identity.committee_head_chat or ""
-        self._wait_for(chat, AwaitedKind.PRICE, case_id=file.case_id)
+        self._waiting.start(chat, AwaitedKind.PRICE, case_id=file.case_id)
         proposal_id = file.case.currentProposalId or ""
-        text, buttons = texts.ask_price(file.case_id, number_of(proposal_id))
+        drops_changes = self._cases.prices.drops_changed_shares(file)
+        text, buttons = texts.ask_price(file.case_id, number_of(proposal_id), drops_changes)
         self._to_head(MessageKind.ASK_PRICE, About(key, file.case_id, proposal_id), text, buttons)
+
+    # --- Reason and shares (workflows 16 and 17) -------------------------------------------------
+
+    def _reason(self, handled: HandledMessage, message: Message) -> HandledResult | None:
+        """Workflow 16, steps 8 and 9, and workflow 17, step 4. None: the correction is applied next."""
+        case_id, key = handled.caseId or 0, handled.messageKey
+        if not self._parts.identity.is_committee_head(message.account):
+            log_failure("reason", "refused: not the committee head", case_id)
+            return HandledResult.REFUSED
+        if self._parts.outbox.is_prepared(MessageKind.INPUT_REFUSED, key):
+            return HandledResult.REFUSED
+        file = self._cases.finish(case_id)
+        if file and self._is_mine(file, key):
+            self._waiting.end(AwaitedKind.REASON, case_id=case_id)
+            return None
+        if self._is_finished(key):
+            return HandledResult.DONE
+        draft = file and file.draft
+        if not file or not draft or draft.decidedAt or not draft.complete or not file.allows(draft):
+            return self._end_change(AwaitedKind.REASON, case_id, key)
+        reason = (message.text or "").strip()
+        if not 1 <= len(reason) <= MAX_REASON:
+            self._to_head(MessageKind.INPUT_REFUSED, About(key, case_id), texts.reason_refused(case_id))
+            return HandledResult.REFUSED
+        file.save_draft(replace(draft, reason=reason, lastKey=key, decidedAt=file.now))  # from here on it counts
+        self._waiting.end(AwaitedKind.REASON, case_id=case_id)
+        if draft.kind == DraftKind.CORRECTION:
+            return None
+        self._cases.recovery.complete(file)  # changed shares need no AI model
+        return HandledResult.DONE
+
+    def _shares(self, handled: HandledMessage, message: Message) -> HandledResult:
+        """Workflow 17, steps 2 and 3."""
+        case_id, key = handled.caseId or 0, handled.messageKey
+        if not self._parts.identity.is_committee_head(message.account):
+            log_failure("shares", "refused: not the committee head", case_id)
+            return HandledResult.REFUSED
+        if self._parts.outbox.is_prepared(MessageKind.INPUT_REFUSED, key):
+            return HandledResult.REFUSED
+        if self._parts.outbox.is_prepared(MessageKind.ASK_REASON, key):
+            return HandledResult.DONE
+        file = self._cases.finish(case_id)
+        draft = file and file.draft
+        if not file or not draft or draft.kind != DraftKind.SHARES or draft.decidedAt or not file.allows(draft):
+            return self._end_change(AwaitedKind.SHARES, case_id, key)
+        if draft.lastKey != key:
+            shares = self._cases.shares.read(file, message.text or "")
+            if isinstance(shares, str):  # what is wrong with them; the waiting goes on
+                self._to_head(MessageKind.INPUT_REFUSED, About(key, case_id), shares)
+                return HandledResult.REFUSED
+            self._cases.shares.save_typed(file, shares, key)
+        self._cases.shares.ask_reason(file, key)
+        return HandledResult.DONE
+
+    def _end_change(self, kind: AwaitedKind, case_id: int, key: str) -> HandledResult:
+        """The case or its draft no longer allows this change (BR8.21)."""
+        self._to_head(MessageKind.INPUT_REFUSED, About(key, case_id), texts.change_ended(case_id))
+        self._waiting.end_change(case_id)
+        self._waiting.end(kind, case_id=case_id)
+        return HandledResult.REFUSED
+
+    def _is_mine(self, file: CaseFile, key: str) -> bool:
+        """This press or text has decided the change that is still being applied."""
+        return file.is_being_changed and file.draft is not None and file.draft.lastKey == key
+
+    def _is_finished(self, key: str) -> bool:
+        """The change that this press or text has decided was completed just now, and its message with it."""
+        now = self._store.get(HandledMessage, messageKey=key)
+        return now is not None and now.status == HandledStatus.FINISHED
 
     # --- Buttons ---------------------------------------------------------------------------------
 
-    def _press(self, handled: HandledMessage, again: bool) -> HandledResult:
-        """Only for presses of the committee head; others never get this far."""
-        key, number = handled.messageKey, handled.targetNumber or 0
-        if self._parts.outbox.is_prepared(MessageKind.BUTTON_REFUSED, key):
+    def _press(self, handled: HandledMessage, choice: str | None, again: bool) -> HandledResult | None:
+        """Only for presses of the committee head; others never get this far. None: more work."""
+        key, action = handled.messageKey, ButtonAction(handled.action or "")
+        prepared = self._parts.outbox.is_prepared
+        if prepared(MessageKind.BUTTON_REFUSED, key):
             return HandledResult.REFUSED
-        if self._parts.outbox.is_prepared(MessageKind.ASK_PRICE, key):  # the last step of asking for a price
+        if any(prepared(kind, key) for kind in QUESTIONS):
+            return HandledResult.DONE
+        if any(prepared(kind, key) for kind in ENDINGS):
+            self._waiting.end_change(handled.caseId or 0)
             return HandledResult.DONE
         file = self._cases.finish(handled.caseId or 0)
-        if file is None or not self._act(file, ButtonAction(handled.action or ""), number, key, again):
+        if file is None:
             return self._refuse_button(handled, file)
-        return HandledResult.DONE
+        if self._is_mine(file, key):
+            return None
+        if self._is_finished(key):
+            return HandledResult.DONE
+        if file.case.state == CaseState.JOINED:  # BR6.7
+            other = self._cases.joining.last_of_chain(file.case_id)
+            return self._refuse_button(handled, file, texts.joined_elsewhere(file.case_id, other))
+        if file.is_being_changed:  # BR8.22
+            return self._refuse_button(handled, file, texts.being_changed(file.case_id))
+        if action in NOT_DURING_A_CHANGE and self._waiting.is_asked_for_a_change(file.case_id):
+            return self._refuse_button(handled, file, texts.finish_change_first(file.case_id))
+        answer = self._act(file, handled, action, choice, again)
+        if answer is Answer.INACTIVE:
+            return self._refuse_button(handled, file)
+        return None if answer is Answer.MORE_WORK else HandledResult.DONE
 
-    def _act(self, file: CaseFile, action: ButtonAction, number: int, key: str, again: bool) -> bool:
+    def _act(
+        self, file: CaseFile, handled: HandledMessage, action: ButtonAction, choice: str | None, again: bool
+    ) -> Answer:
+        key, number = handled.messageKey, handled.targetNumber or 0
+        if action is ButtonAction.CORRECT:
+            return self._cases.corrections.begin(file, number, key, again)
+        if action in STEPS:
+            return self._cases.corrections.choose(file, action, number, choice, key, again)
+        if action is ButtonAction.CHANGE_SHARES:
+            return self._cases.shares.begin(file, number, key, again)
+        if action is ButtonAction.CANCEL_DRAFT:
+            return self._cancel_draft(file, number, key)
+        if not self._decide(file, action, number, key, again):
+            return Answer.INACTIVE
+        self._waiting.end_change(file.case_id)  # any other action ends a change (BR8.22)
+        if action in (ButtonAction.PRICE, ButtonAction.CHANGE):
+            self._ask_price(file, key)
+        return Answer.DONE
+
+    def _cancel_draft(self, file: CaseFile, number: int, key: str) -> Answer:
+        if file.draft is None or file.draft.basedOn != number:
+            return Answer.INACTIVE
+        about = About(key, file.case_id, file.case.currentProposalId)
+        self._to_head(MessageKind.DRAFT_CANCELLED, about, texts.draft_cancelled(file.case_id))
+        file.end_change()
+        return Answer.DONE
+
+    def _decide(self, file: CaseFile, action: ButtonAction, number: int, key: str, again: bool) -> bool:
+        """The actions of piece 1. False if the button is no longer active (BR8.6)."""
         decisions, prices = self._cases.decisions, self._cases.prices
         match action:
             case ButtonAction.APPROVE:
                 return decisions.approve(file, number, again)
             case ButtonAction.REJECT:
-                done = decisions.reject(file, number, again)
-                if done:
-                    self.end_waiting(AwaitedKind.PRICE, case_id=file.case_id)
-                return done
+                return decisions.reject(file, number, again)
             case ButtonAction.CONFIRM:
                 return decisions.confirm(file, number, again)
             case ButtonAction.CLOSE:
                 return decisions.close(file, again)
-            case ButtonAction.PRICE | ButtonAction.CHANGE:
-                if action is ButtonAction.PRICE:
-                    done = prices.withdraw_for_new_price(file, number)
-                else:
-                    done = prices.replace_split(file, number, again)
-                if done:
-                    self._ask_price(file, key)
-                return done
+            case ButtonAction.PRICE:
+                return prices.withdraw_for_new_price(file, number)
+            case ButtonAction.CHANGE:
+                return prices.replace_split(file, number, again)
             case ButtonAction.CANCEL_PRICE:
                 done = prices.cancel_question(file, number, key)
                 if done:
-                    self.end_waiting(AwaitedKind.PRICE, case_id=file.case_id)
+                    self._waiting.end(AwaitedKind.PRICE, case_id=file.case_id)
                 return done
             case ButtonAction.CANCEL_SPLIT:
                 return prices.cancel_split(file, number, key, again)
+        return False
 
-    def _refuse_button(self, handled: HandledMessage, file: CaseFile | None) -> HandledResult:
+    def _refuse_button(self, handled: HandledMessage, file: CaseFile | None, why: str | None = None) -> HandledResult:
         case_id = handled.caseId or 0
         about = About(handled.messageKey, case_id)
-        text = texts.button_refused(case_id, file and file.case, file and file.open_split)
+        text = why or texts.button_refused(case_id, file and file.case, file and file.open_split)
         self._to_head(MessageKind.BUTTON_REFUSED, about, text)
         return HandledResult.REFUSED
 
@@ -289,11 +553,11 @@ class ConversationRouter:
             handled = self._store.get(HandledMessage, messageKey=key)
             if handled is None or handled.status != HandledStatus.OPEN:
                 return  # finished meanwhile
-            prepared = self._parts.outbox.is_prepared
-            has_answer = prepared(MessageKind.BUTTON_REFUSED, key) or prepared(MessageKind.ASK_PRICE, key)
+            answers = (MessageKind.BUTTON_REFUSED, *QUESTIONS, *ENDINGS)
+            has_answer = any(self._parts.outbox.is_prepared(kind, key) for kind in answers)
             file = self._cases.finish(handled.caseId or 0)
             if has_answer or (file and self._has_counted(file, handled)):
-                self._finish(handled, self._press(handled, again=True))
+                self._finish_or_go_on(handled, self._press(handled, None, again=True))
             else:
                 self._finish(handled, HandledResult.NOT_SAVED)
 
@@ -303,7 +567,8 @@ class ConversationRouter:
         split, waits = file.split(number), file.case.state == CaseState.WAITING_FOR_PRICE
         match ButtonAction(handled.action or ""):
             case ButtonAction.APPROVE:
-                return file.is_current(number) and file.proposal.status == ProposalStatus.APPROVED
+                approved = file.proposal is not None and file.proposal.status == ProposalStatus.APPROVED
+                return file.is_current(number) and approved
             case ButtonAction.REJECT:
                 return file.case.state == CaseState.REJECTED
             case ButtonAction.CLOSE:
@@ -318,7 +583,9 @@ class ConversationRouter:
                 return bool(mine) or (waits and split and split.status == SplitStatus.CANCELLED and not others)
             case ButtonAction.PRICE | ButtonAction.CHANGE:
                 return waits and (self._waits_since(handled) or self._is_unanswered(file))
-        return False
+        # Correct, its lists, and Change shares save the draft first.
+        is_last = file.draft is not None and file.draft.lastKey == handled.messageKey
+        return is_last or self._is_finished(handled.messageKey)
 
     def _cancelled(self, key: str | None = None, **about: str | None) -> list[CaseEvent]:
         """The lines "price cancelled" about a proposal or split; with a key, only the one of that press."""
@@ -342,8 +609,9 @@ class ConversationRouter:
 
     # --- Reports ---------------------------------------------------------------------------------
 
-    def advance(self, report_id: str) -> bool:
-        """Takes a report as far as it can go. False if it is being worked on right now."""
+    def advance(self, report_id: str, ask: bool = True) -> bool:
+        """Takes a report as far as it can go. False if it, or its case, is being worked on right now,
+        or if the payer can only be found by asking and `ask` is False."""
         while True:
             with self._store.one_change():
                 if self._cases.reports.is_busy(report_id):
@@ -355,18 +623,20 @@ class ConversationRouter:
                 if step is NextStep.WAIT_FOR_PLACE:
                     self.ask_place(report)
                     return True
-                if step is NextStep.OPEN_CASE:
-                    self._cases.recovery.open_case(report)
                 if step in (NextStep.OPEN_CASE, NextStep.NOTHING):
-                    self.end_waiting(AwaitedKind.PLACE, report_id=report_id)
                     break
             if not self._cases.reports.read(report_id):
                 return False
+        if not self._cases.progress.place_report(report_id, ask):
+            return False
+        with self._store.one_change():
+            self._waiting.end(AwaitedKind.PLACE, report_id=report_id)
         if report.answerMeaning == AnswerMeaning.NEW_REPORT and not self.advance(
-            report_key(report.answerMessageKey or "")
+            report_key(report.answerMessageKey or ""), ask
         ):
             return False
-        self._finish_report(report)
+        with self._store.one_change():
+            self._finish_report(report)
         return True
 
     def ask_place(self, report: Report) -> None:
@@ -376,20 +646,20 @@ class ConversationRouter:
             log_failure("ask for the place", "the resident has no linked account")
             self.close_question(report)
             return
-        awaited = self._awaited(account, AwaitedKind.PLACE)
+        awaited = self._waiting.awaited(account, AwaitedKind.PLACE)
         if awaited is None or awaited.reportId != report.reportId:
             earlier = self._store.get(Report, reportId=awaited.reportId) if awaited else None
             if earlier and next_step(earlier) is NextStep.WAIT_FOR_PLACE:
-                self._cases.recovery.open_case(earlier)
+                self._cases.progress.place_report(earlier.reportId, ask=False)  # its place is unknown
                 self._finish_report(earlier)
-            self._wait_for(account, AwaitedKind.PLACE, report_id=report.reportId)
+            self._waiting.start(account, AwaitedKind.PLACE, report_id=report.reportId)
         self._parts.outbox.to_resident(MessageKind.ASK_PLACE, About(report.reportId), account, texts.ask_place())
         self._finish_report(report)
 
     def close_question(self, report: Report) -> None:
         """No answer came: the report goes to the committee head as it is (BR4.4)."""
-        self._cases.recovery.open_case(report)
-        self.end_waiting(AwaitedKind.PLACE, report_id=report.reportId)
+        self._cases.progress.place_report(report.reportId, ask=False)  # its place is unknown
+        self._waiting.end(AwaitedKind.PLACE, report_id=report.reportId)
         self._finish_report(report)
 
     def _finish_report(self, report: Report) -> None:
@@ -415,36 +685,31 @@ class ConversationRouter:
                 result = HandledResult.DONE
             elif prepared(MessageKind.PRICE_REFUSED, key) or prepared(MessageKind.BUTTON_REFUSED, key):
                 result = HandledResult.REFUSED
-        elif prepared(MessageKind.NOT_REGISTERED, key):
+        elif handled.meaning in (Meaning.REASON, Meaning.SHARES):
+            file = self._cases.finish(handled.caseId or 0)
+            if file and handled.meaning == Meaning.REASON and self._is_mine(file, key):
+                self._waiting.end(AwaitedKind.REASON, case_id=file.case_id)
+                return  # still being applied
+            if file and handled.meaning == Meaning.SHARES and file.draft and file.draft.lastKey == key:
+                self._cases.shares.ask_reason(file, key)
+            if self._is_finished(key):
+                return
+            if prepared(MessageKind.INPUT_REFUSED, key):
+                result = HandledResult.REFUSED
+            elif prepared(MessageKind.ASK_REASON, key):
+                result = HandledResult.DONE
+        elif handled.meaning == Meaning.OPEN_EMERGENCY:
+            if prepared(MessageKind.BUTTON_REFUSED, key):
+                result = HandledResult.REFUSED
+            elif self._cases.emergencies.has_opened_a_case_since(handled.receivedAt):
+                result = HandledResult.DONE
+        elif handled.meaning == Meaning.SIGN_IN_EMAIL and self._sign_in.code_for(key):
+            result = self._say_code_sent(handled)
+        elif prepared(MessageKind.SIGNED_IN, key):
+            result = HandledResult.DONE
+        elif any(prepared(kind, key) for kind in REFUSALS):
             result = HandledResult.REFUSED
         self._finish(handled, result)
-
-    # --- Waiting for a text ----------------------------------------------------------------------
-
-    def _awaited(self, account: str, kind: AwaitedKind) -> AwaitedInput | None:
-        return self._store.get(AwaitedInput, telegramAccount=account, kind=kind)
-
-    def _wait_for(
-        self, account: str, kind: AwaitedKind, case_id: int | None = None, report_id: str | None = None
-    ) -> None:
-        now = self._parts.clock.now()
-        awaited = AwaitedInput(
-            telegramAccount=account,
-            kind=kind,
-            caseId=case_id,
-            reportId=report_id,
-            askedAt=now,
-            expiresAt=now + WAITING_TIME,
-        )
-        if self._awaited(account, kind):
-            self._store.update(awaited)
-        else:
-            self._store.insert_once(awaited)
-
-    def end_waiting(self, kind: AwaitedKind, case_id: int | None = None, report_id: str | None = None) -> None:
-        for awaited in self._store.find(AwaitedInput, kind=kind):
-            if (awaited.caseId, awaited.reportId) == (case_id, report_id):
-                self._store.remove(awaited)
 
 
 def attempt(step: str, case_id: int | None, work: Callable[[], object]) -> bool:
@@ -458,16 +723,23 @@ def attempt(step: str, case_id: int | None, work: Callable[[], object]) -> bool:
 
 
 def _read_button(value: str) -> Press | None:
+    opening = OPEN_BUTTON.fullmatch(value)
+    if opening:
+        return Press(ButtonAction.OPEN, None, emergency=opening[1])
     match = BUTTON.fullmatch(value)
     if not match or match[1] not in list(ButtonAction):
         return None
-    action = ButtonAction(match[1])
-    if (match[3] is None) != (action is ButtonAction.CLOSE):
+    action, choice = ButtonAction(match[1]), match[4]
+    if action is ButtonAction.OPEN or (match[3] is None) != (action is ButtonAction.CLOSE):
         return None
-    return Press(action, int(match[2]), int(match[3]) if match[3] else None)
+    if (choice not in CHOICES[action]) if action in CHOICES else choice is not None:
+        return None
+    return Press(action, int(match[2]), int(match[3]) if match[3] else None, choice)
 
 
 def _button_message(message: Message, press: Press) -> HandledMessage:
+    if press.emergency:
+        return HandledMessage(messageKey=message.key, meaning=Meaning.OPEN_EMERGENCY, receivedAt=message.received_at)
     return HandledMessage(
         messageKey=message.key,
         meaning=Meaning.BUTTON,

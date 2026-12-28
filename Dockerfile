@@ -7,7 +7,9 @@ FROM base AS test
 RUN pip install --no-cache-dir --group test -c constraints.txt
 COPY fairshare ./fairshare
 COPY tests ./tests
-CMD ["pytest", "tests/u1", "-m", "not nocodb"]
+# The flows and the service are tested with the same alerts.
+COPY flows/tests/u2/alert-samples.json ./flows/tests/u2/
+CMD ["pytest", "tests", "-m", "not nocodb"]
 
 FROM base AS service
 RUN pip install --no-cache-dir --group runtime -c constraints.txt \

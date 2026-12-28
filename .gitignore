@@ -6,6 +6,9 @@
 *.key
 credentials*.json
 token*.json
+client_secret*.json
+google-signin*.json
+addresses*.json
 
 # Python service
 __pycache__/

@@ -27,12 +27,17 @@ $wanted = [ordered]@{
     # NocoDB asks for a capital letter, a digit and a special character.
     FAIRSHARE_NOCODB_PASSWORD    = { (New-Secret 32) + '-Aa1' }
     FAIRSHARE_NOCODB_JWT_SECRET  = { New-Secret 48 }
+    # Made once and never replaced: with another key no resident could sign in any more.
+    FAIRSHARE_FINGERPRINT_KEY    = { New-Secret 48 }
 }
 if ($Copy -eq 'test') {
     $wanted.FAIRSHARE_PORT = { $settings.Port }
     $wanted.FAIRSHARE_NOCODB_PORT = { $settings.NocoPort }
+    $wanted.FAIRSHARE_ADDRESSES_FILE = { "/private/$($settings.Addresses)" }
 }
-$byHand = @('GEMINI_API_KEY', 'COMMITTEE_HEAD_TELEGRAM_ID')
+$byHand = @('GEMINI_API_KEY', 'COMMITTEE_HEAD_TELEGRAM_ID', 'FAIRSHARE_FIRST_CASE_NUMBER')
+# FairShare also starts without these; only the emails with sign-in codes need them.
+$optional = @('GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET')
 
 $lines = @()
 if (Test-Path -LiteralPath $path) { $lines = @([IO.File]::ReadAllLines($path)) }
@@ -59,7 +64,7 @@ foreach ($name in $wanted.Keys) {
     if ($index -ge 0) { $lines[$index] = $line } else { $lines += $line }
     $added += $name
 }
-foreach ($name in $byHand) { if ((Find-Setting $name) -lt 0) { $lines += "$name="; $added += $name } }
+foreach ($name in $byHand + $optional) { if ((Find-Setting $name) -lt 0) { $lines += "$name="; $added += $name } }
 
 if ($added.Count) {
     # Written beside the file first, so that a stop in the middle cannot damage it.
@@ -75,6 +80,10 @@ foreach ($folder in 'private', 'backups') {
 if ($added.Count) { Write-Host "Added to $($settings.Env): $($added -join ', ')" } else { Write-Host "$($settings.Env) was already complete." }
 $empty = @($byHand | Where-Object { -not (Test-Filled (Find-Setting $_)) })
 if ($empty.Count) { Write-Host "Still to be filled in by hand in $($settings.Env): $($empty -join ', ')" }
-if (-not (Test-Path -LiteralPath (Join-Path $Root "private\$($settings.Links)"))) {
-    Write-Host "Still to be written: private\$($settings.Links) (see docs\running-fairshare.md)"
+$later = @($optional | Where-Object { -not (Test-Filled (Find-Setting $_)) })
+if ($later.Count) { Write-Host "Needed only for sign-in by email, in $($settings.Env): $($later -join ', ')" }
+foreach ($file in $settings.Links, $settings.Addresses) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Root "private\$file"))) {
+        Write-Host "Still to be written: private\$file (see docs\running-fairshare.md)"
+    }
 }

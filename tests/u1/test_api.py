@@ -74,7 +74,11 @@ def test_the_fields_and_answers_are_those_of_the_design(world):
     message = flow.post("/collect").json()["messages"][0]
     assert set(message) == {"id", "chat", "text", "buttons"}
     assert message["buttons"] == [
-        [{"label": "Approve", "value": "approve:1:1"}, {"label": "Reject", "value": "reject:1:1"}]
+        [
+            {"label": "Approve", "value": "approve:1:1"},
+            {"label": "Correct", "value": "correct:1:1"},
+            {"label": "Reject", "value": "reject:1:1"},
+        ]
     ]
     delivered = {"id": message["id"], "outcome": "delivered"}
     assert flow.post("/delivery", json=delivered).json() == {"result": "done"}

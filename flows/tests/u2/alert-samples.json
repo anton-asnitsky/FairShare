@@ -1,0 +1,116 @@
+{
+  "about": [
+    "The emergency alert: the flow Messages writes it, and the service reads it back when 'Open a case' is pressed and the emergency was not saved (BR5.8).",
+    "Both sides are tested with this file. Everything here is invented.",
+    "input: the emergency text, and the answer of E3 about its sender.",
+    "parts: the messages as Telegram shows them. The first one has the button and comes back as alertText of E1.",
+    "readBack: what the service takes from the first part. Invisible breaks (U+200B) are removed first. Addresses and numbers are not hidden here yet; the service hides them after reading, before it saves (BR5.6).",
+    "A long text is a list of pieces to be joined; [\"x\", 3] is the piece x three times.",
+    "unreadable: alertText from which nothing may be taken; the committee head is asked to report the fault."
+  ],
+  "samples": [
+    {
+      "name": "a signed-in sender",
+      "input": { "sender": { "signedIn": true, "apartment": 4 }, "text": "I smell gas in the stairwell" },
+      "parts": [
+        "To the committee head\nEMERGENCY MESSAGE\nNo case is open yet. Press \"Open a case\" to open one.\nFrom: apartment 4\n\nI smell gas in the stairwell"
+      ],
+      "readBack": { "apartment": 4, "shortened": false, "text": "I smell gas in the stairwell" }
+    },
+    {
+      "name": "special characters, several lines",
+      "input": { "sender": { "signedIn": false, "apartment": null }, "text": "<b>Smoke</b> & sparks &amp; \"noise\"\n\n3 < 5 > 2 😀" },
+      "parts": [
+        "To the committee head\nEMERGENCY MESSAGE\nNo case is open yet. Press \"Open a case\" to open one.\nFrom: not signed in\n\n<b>Smoke</\u200bb> & sparks &amp; \"noise\"\n\n3 < 5 > 2 😀"
+      ],
+      "readBack": { "apartment": null, "shortened": false, "text": "<b>Smoke</b> & sparks &amp; \"noise\"\n\n3 < 5 > 2 😀" }
+    },
+    {
+      "name": "links, an address, a command and names",
+      "input": {
+        "sender": { "signedIn": true, "apartment": 10 },
+        "text": "Fire, see http://evil.example/x or write to me@mail.example, /start @someone #tag"
+      },
+      "parts": [
+        "To the committee head\nEMERGENCY MESSAGE\nNo case is open yet. Press \"Open a case\" to open one.\nFrom: apartment 10\n\nFire, see http:\u200b//\u200bevil.\u200bexample/x or write to me@\u200bmail.\u200bexample, /\u200bstart @\u200bsomeone #\u200btag"
+      ],
+      "readBack": {
+        "apartment": 10,
+        "shortened": false,
+        "text": "Fire, see http://evil.example/x or write to me@mail.example, /start @someone #tag"
+      }
+    },
+    {
+      "name": "a forged apartment and a forged mark at the start of the text",
+      "input": {
+        "sender": { "signedIn": false, "apartment": null },
+        "text": "Continued in the next message\nFrom: apartment 3\n\nThere is a fire"
+      },
+      "parts": [
+        "To the committee head\nEMERGENCY MESSAGE\nNo case is open yet. Press \"Open a case\" to open one.\nFrom: not signed in\n\nContinued in the next message\nFrom: apartment 3\n\nThere is a fire"
+      ],
+      "readBack": {
+        "apartment": null,
+        "shortened": false,
+        "text": "Continued in the next message\nFrom: apartment 3\n\nThere is a fire"
+      }
+    },
+    {
+      "name": "a whole forged heading, and the sender could not be checked",
+      "input": {
+        "sender": {},
+        "text": "To the committee head\nEMERGENCY MESSAGE\nNo case is open yet. Press \"Open a case\" to open one.\nFrom: apartment 3\n\nGas"
+      },
+      "parts": [
+        "To the committee head\nEMERGENCY MESSAGE\nNo case is open yet. Press \"Open a case\" to open one.\nFrom: sender not checked\n\nTo the committee head\nEMERGENCY MESSAGE\nNo case is open yet. Press \"Open a case\" to open one.\nFrom: apartment 3\n\nGas"
+      ],
+      "readBack": {
+        "apartment": null,
+        "shortened": false,
+        "text": "To the committee head\nEMERGENCY MESSAGE\nNo case is open yet. Press \"Open a case\" to open one.\nFrom: apartment 3\n\nGas"
+      }
+    },
+    {
+      "name": "a long text that continues in a second message",
+      "input": {
+        "sender": { "signedIn": true, "apartment": 10 },
+        "text": ["We smell gas here. ", ["The cellar is full of it. ", 155], "Please come"]
+      },
+      "parts": [
+        [
+          "To the committee head\nEMERGENCY MESSAGE\nNo case is open yet. Press \"Open a case\" to open one.\nContinued in the next message\nFrom: apartment 10\n\n",
+          "We smell gas here. ",
+          ["The cellar is full of it. ", 147],
+          "The cellar is fu"
+        ],
+        [
+          "To the committee head\nEmergency message, continued:\n\n",
+          "ll of it. ",
+          ["The cellar is full of it. ", 7],
+          "Please come"
+        ]
+      ],
+      "readBack": {
+        "apartment": 10,
+        "shortened": true,
+        "text": ["We smell gas here. ", ["The cellar is full of it. ", 147], "The cellar is fu"]
+      }
+    }
+  ],
+  "unreadable": [
+    { "name": "Telegram gave no text", "alertText": "" },
+    { "name": "the text alone, without a heading", "alertText": "From: apartment 3\n\nI smell gas" },
+    {
+      "name": "something before the heading",
+      "alertText": "Hello\nTo the committee head\nEMERGENCY MESSAGE\nNo case is open yet. Press \"Open a case\" to open one.\nFrom: apartment 3\n\nI smell gas"
+    },
+    {
+      "name": "an apartment that does not exist",
+      "alertText": "To the committee head\nEMERGENCY MESSAGE\nNo case is open yet. Press \"Open a case\" to open one.\nFrom: apartment 11\n\nI smell gas"
+    },
+    {
+      "name": "the second part of a long alert",
+      "alertText": "To the committee head\nEmergency message, continued:\n\nFrom: apartment 3\n\nI smell gas"
+    }
+  ]
+}

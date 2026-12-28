@@ -1,0 +1,1816 @@
+{
+  "name": "FairShare test: Deliver",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Called by a flow",
+      "position": [
+        0,
+        0
+      ],
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "name": "Settings",
+      "position": [
+        240,
+        0
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "serviceUrl",
+              "name": "serviceUrl",
+              "value": "http://host.docker.internal:8041",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "name": "Collect",
+      "position": [
+        480,
+        0
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.serviceUrl }}/collect",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 8000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "name": "Collected",
+      "position": [
+        720,
+        0
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "collected",
+              "leftValue": "={{ Array.isArray($json.messages) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "No list",
+      "position": [
+        960,
+        0
+      ],
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "The service gave no list of messages"
+      }
+    },
+    {
+      "name": "Messages",
+      "position": [
+        1200,
+        0
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Put in front of every code node by build.mjs.\nconst LIMIT = 4000; // Telegram allows 4096 characters\n\n/** Shown as plain text: Telegram reads the message as HTML. */\nconst plain = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n/** Text of a person without links, commands or names to click on, like as_data in texts.py (BR4.10). */\nconst BREAK = '\\u200b';\nconst asData = (text) =>\n  text\n    .replace(/(?<=[\\p{L}\\p{N}_])([.:@])(?=[\\p{L}\\p{N}_/])/gu, `$1${BREAK}`)\n    .replace(/(?<![\\p{L}\\p{N}_])([/@#$])(?=[\\p{L}\\p{N}_])/gu, `$1${BREAK}`);\n\n/** Cuts a long text into parts, never in the middle of a character. */\nfunction parts(text, room) {\n  const found = [''];\n  for (const character of text) {\n    if (found.at(-1).length + character.length > room) found.push('');\n    found[found.length - 1] += character;\n  }\n  return found;\n}\n\n/**\n * One message, and the rest of a long text for a second one. The heading names the reader (BR8.8).\n * They are two fields of one item, because n8n would try two items again only together.\n * `longHeading` replaces the heading if the text needs a second message.\n */\nfunction withHeading(heading, next, text, longHeading = heading) {\n  const shown = asData(text);\n  if (shown.length <= LIMIT - heading.length) return [{ json: { message: plain(`${heading}\\n${shown}`) } }];\n  const room = LIMIT - longHeading.length;\n  const [first, second, third] = parts(shown, room);\n  const json = { message: plain(`${longHeading}\\n${first}`) };\n  const SHORTENED = ' ... (shortened)';\n  const rest = third === undefined ? second : parts(second, room - SHORTENED.length)[0] + SHORTENED;\n  return [{ json: { ...json, rest: plain(`${next}\\n${rest}`) } }];\n}\n\n/** Three failures in a row give one notice, and working again gives one more. */\nfunction noticeAfterThree(state, works, whenDown, whenBack) {\n  state.failures = works ? 0 : (state.failures ?? 0) + 1;\n  const isDue = works ? state.noticeSent : state.failures >= 3 && !state.noticeSent;\n  if (!isDue) return [];\n  return [{ json: { down: !works, message: `To the committee head\\n${works ? whenBack : whenDown}` } }];\n}\n\n// The waiting messages, ready for Telegram. No message: the flow ends here.\n// The buttons are put into rows of three again by the steps \"Send 1\" to \"Send 12\".\nconst { messages } = $input.first().json;\nreturn (Array.isArray(messages) ? messages : []).map(({ id, chat, text, buttons }) => {\n  const list = (buttons ?? []).flat();\n  return { json: { id, chat, message: plain(text), count: String(list.length), buttons: list } };\n});\n"
+      }
+    },
+    {
+      "name": "Buttons",
+      "position": [
+        0,
+        220
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "0",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "0"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "1",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "1"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "2",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "2",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "2"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "3",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "3",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "3"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "4",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "4"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "5",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "5"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "6",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "6"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "7",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "7"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "8",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "8",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "8"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "9",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "9"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "10",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "10",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "10"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "11",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "11",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "11"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "12",
+                    "leftValue": "={{ $json.count }}",
+                    "rightValue": "12",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "12"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "too many"
+        }
+      }
+    },
+    {
+      "name": "Send",
+      "position": [
+        240,
+        220
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 1",
+      "position": [
+        480,
+        220
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 2",
+      "position": [
+        720,
+        220
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 3",
+      "position": [
+        960,
+        220
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[2].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 4",
+      "position": [
+        1200,
+        220
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[2].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 5",
+      "position": [
+        0,
+        440
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[2].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[4].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 6",
+      "position": [
+        240,
+        440
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[2].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[4].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[5].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 7",
+      "position": [
+        480,
+        440
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[2].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[4].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[5].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[6].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[6].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 8",
+      "position": [
+        720,
+        440
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[2].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[4].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[5].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[6].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[6].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[7].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[7].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 9",
+      "position": [
+        960,
+        440
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[2].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[4].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[5].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[6].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[6].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[7].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[7].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[8].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[8].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 10",
+      "position": [
+        1200,
+        440
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[2].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[4].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[5].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[6].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[6].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[7].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[7].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[8].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[8].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[9].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[9].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 11",
+      "position": [
+        0,
+        660
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[2].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[4].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[5].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[6].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[6].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[7].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[7].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[8].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[8].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[9].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[9].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[10].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[10].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Send 12",
+      "position": [
+        240,
+        660
+      ],
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat }}",
+        "text": "={{ $json.message }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[0].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[0].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[1].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[1].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[2].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[2].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[3].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[3].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[4].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[4].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[5].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[5].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[6].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[6].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[7].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[7].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[8].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[8].value }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.buttons[9].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[9].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[10].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[10].value }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.buttons[11].label }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.buttons[11].value }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Delivery result",
+      "position": [
+        480,
+        660
+      ],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Put in front of every code node by build.mjs.\nconst LIMIT = 4000; // Telegram allows 4096 characters\n\n/** Shown as plain text: Telegram reads the message as HTML. */\nconst plain = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n/** Text of a person without links, commands or names to click on, like as_data in texts.py (BR4.10). */\nconst BREAK = '\\u200b';\nconst asData = (text) =>\n  text\n    .replace(/(?<=[\\p{L}\\p{N}_])([.:@])(?=[\\p{L}\\p{N}_/])/gu, `$1${BREAK}`)\n    .replace(/(?<![\\p{L}\\p{N}_])([/@#$])(?=[\\p{L}\\p{N}_])/gu, `$1${BREAK}`);\n\n/** Cuts a long text into parts, never in the middle of a character. */\nfunction parts(text, room) {\n  const found = [''];\n  for (const character of text) {\n    if (found.at(-1).length + character.length > room) found.push('');\n    found[found.length - 1] += character;\n  }\n  return found;\n}\n\n/**\n * One message, and the rest of a long text for a second one. The heading names the reader (BR8.8).\n * They are two fields of one item, because n8n would try two items again only together.\n * `longHeading` replaces the heading if the text needs a second message.\n */\nfunction withHeading(heading, next, text, longHeading = heading) {\n  const shown = asData(text);\n  if (shown.length <= LIMIT - heading.length) return [{ json: { message: plain(`${heading}\\n${shown}`) } }];\n  const room = LIMIT - longHeading.length;\n  const [first, second, third] = parts(shown, room);\n  const json = { message: plain(`${longHeading}\\n${first}`) };\n  const SHORTENED = ' ... (shortened)';\n  const rest = third === undefined ? second : parts(second, room - SHORTENED.length)[0] + SHORTENED;\n  return [{ json: { ...json, rest: plain(`${next}\\n${rest}`) } }];\n}\n\n/** Three failures in a row give one notice, and working again gives one more. */\nfunction noticeAfterThree(state, works, whenDown, whenBack) {\n  state.failures = works ? 0 : (state.failures ?? 0) + 1;\n  const isDue = works ? state.noticeSent : state.failures >= 3 && !state.noticeSent;\n  if (!isDue) return [];\n  return [{ json: { down: !works, message: `To the committee head\\n${works ? whenBack : whenDown}` } }];\n}\n\n// What Telegram said about one message (BR11.5). Anything unclear is tried again.\nconst NEVER = [\n  'bot was blocked', 'chat not found', 'user is deactivated', \"can't initiate conversation\", 'forbidden',\n];\nconst { id } = $('Messages').item.json;\nconst { ok, error } = $json;\nif (ok === true) return { json: { id, outcome: 'delivered' } };\nconst reason = (typeof error === 'string' ? error : JSON.stringify(error ?? '')).toLowerCase();\nreturn { json: { id, outcome: NEVER.some((words) => reason.includes(words)) ? 'unreachable' : 'retry' } };\n"
+      }
+    },
+    {
+      "name": "Report delivery",
+      "position": [
+        720,
+        660
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.serviceUrl }}/delivery",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ id: $json.id, outcome: $json.outcome }) }}",
+        "options": {
+          "timeout": 8000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Called by a flow": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Collect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect": {
+      "main": [
+        [
+          {
+            "node": "Collected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collected": {
+      "main": [
+        [
+          {
+            "node": "Messages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Messages": {
+      "main": [
+        [
+          {
+            "node": "Buttons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buttons": {
+      "main": [
+        [
+          {
+            "node": "Send",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 5",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 6",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 7",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 8",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 9",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 10",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 11",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send 12",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 1": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 2": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 3": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 4": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 5": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 6": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 7": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 8": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 9": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 10": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 11": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send 12": {
+      "main": [
+        [
+          {
+            "node": "Delivery result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery result": {
+      "main": [
+        [
+          {
+            "node": "Report delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report delivery": {
+      "main": [
+        [
+          {
+            "node": "Collect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

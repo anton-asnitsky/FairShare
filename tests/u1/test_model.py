@@ -8,6 +8,7 @@ import pytest
 from fairshare.model import (
     ENTITIES,
     PRIVATE,
+    SCHEMA_VERSION,
     TABLES,
     Fault,
     InvalidRecord,
@@ -26,11 +27,11 @@ def sample(name, records=FULL):
     return next(r for r in records if type(r).__name__ == name)
 
 
-def test_fr1_1_the_seventeen_entities_and_their_stores():
-    assert len(ENTITIES) == 17
+def test_fr1_1_the_entities_and_their_stores():
+    assert len(ENTITIES) == 18  # the seventeen of piece 1, and Draft
     assert {type(r) for r in FULL} == {*ENTITIES, ServiceInfo}
     private = {e.__name__ for e in entities_of(PRIVATE)}
-    assert private == {"TelegramLink", "SignInCode", "AwaitedInput", "HandledMessage", "OutgoingMessage"}
+    assert private == {"TelegramLink", "SignInCode", "AwaitedInput", "HandledMessage", "Draft", "OutgoingMessage"}
 
 
 def test_fr2_1_the_lists_are_those_of_the_design():
@@ -103,6 +104,7 @@ def test_nfr8_a_stored_amount_that_is_not_a_whole_number_is_refused(wrong):
 def test_br11_9_the_start_is_refused_if_a_private_table_does_not_match(tmp_path):
     with sqlite3.connect(tmp_path / "p.sqlite3") as db:
         db.execute("CREATE TABLE TelegramLink (telegramAccount TEXT)")
+        db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     db.close()
     with pytest.raises(WrongTables, match="TelegramLink"):
         SqliteStore(tmp_path / "p.sqlite3").prepare()

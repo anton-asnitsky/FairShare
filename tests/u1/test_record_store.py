@@ -304,4 +304,4 @@ def test_br11_10_a_cut_off_backup_is_refused(two_copies, tmp_path):
 def test_adr_007_no_private_table_is_in_nocodb(tables):
     names = {entity.__name__ for entity in tables.entities}
     assert tables.name is StoreName.TABLES
-    assert not names & {"TelegramLink", "SignInCode", "AwaitedInput", "HandledMessage", "OutgoingMessage"}
+    assert not names & {"TelegramLink", "SignInCode", "AwaitedInput", "HandledMessage", "Draft", "OutgoingMessage"}

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 
 export const readFlow = (set, name) =>
-  JSON.parse(readFileSync(new URL(`../../u1/${set}/${name}.json`, import.meta.url), 'utf8'));
+  JSON.parse(readFileSync(new URL(`../../ready/${set}/${name}.json`, import.meta.url), 'utf8'));
 
 class Stopped extends Error {}
 
@@ -104,6 +104,8 @@ export function runFlow(flow, trigger, surroundings = {}) {
           const rules = parameters.rules.values.map((rule) => value(rule.conditions.conditions[0], item));
           const output = rules.findIndex((rule) => rule.leftValue === rule.rightValue);
           if (output >= 0) pass(output, item.json, item);
+          // Like n8n: the extra output for everything else comes after those of the rules.
+          else if (parameters.options.fallbackOutput === 'extra') pass(rules.length, item.json, item);
         });
         break;
       case 'httpRequest':

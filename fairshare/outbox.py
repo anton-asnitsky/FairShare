@@ -17,8 +17,16 @@ NO_RESULT_AFTER = timedelta(minutes=2)
 LONGEST_WAIT = 30  # minutes
 BLOCKING_TRIES = 3  # after these, 7 minutes in all, a message no longer holds back later ones
 
-# Without an approval a resident gets nothing else (BR10.2).
-RESIDENT_KINDS = {MessageKind.ASK_PLACE, MessageKind.NOT_REGISTERED, MessageKind.DECISION}
+# Without an approval a resident gets nothing else (BR10.2, now BR10.7).
+RESIDENT_KINDS = {
+    MessageKind.ASK_PLACE,
+    MessageKind.NOT_REGISTERED,
+    MessageKind.CODE_SENT,
+    MessageKind.TOO_MANY_CODES,
+    MessageKind.WRONG_CODE,
+    MessageKind.SIGNED_IN,
+    MessageKind.DECISION,
+}
 
 
 class NotAllowed(Exception):

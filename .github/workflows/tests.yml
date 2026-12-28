@@ -23,9 +23,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Code style
-        run: docker compose -f compose.test.yaml run --rm --build fast ruff check fairshare tests/u1
+        run: docker compose -f compose.test.yaml run --rm --build fast ruff check fairshare tests
       - name: All tests and the coverage floor
-        run: docker compose -f compose.test.yaml run --rm --build full pytest tests/u1 --cov=fairshare
+        run: docker compose -f compose.test.yaml run --rm --build full pytest tests --cov=fairshare --cov-fail-under=80
 
   flows:
     name: n8n flows
@@ -41,7 +41,7 @@ jobs:
       - name: The finished files are up to date
         run: node flows/build.mjs --check
       - name: Flow tests
-        run: node --test "flows/tests/u1/*.test.mjs"
+        run: node --test "flows/tests/u1/*.test.mjs" "flows/tests/u2/*.test.mjs"
 
   secrets:
     name: No secret and no private data

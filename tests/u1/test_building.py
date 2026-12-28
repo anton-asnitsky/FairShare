@@ -183,4 +183,4 @@ def test_br3_1_an_account_belongs_to_one_resident_or_to_nobody(store):
     assert identity.resident_of(STRANGER) is None
     assert identity.account_of("res-99") is None
     store.insert_once(TelegramLink(telegramAccount=STRANGER, residentId="res-06", linkedAt=START + timedelta(1)))
-    assert identity.account_of("res-06") == account(6)  # the one linked first
+    assert identity.account_of("res-06") == STRANGER  # the one linked last (BR3.8)

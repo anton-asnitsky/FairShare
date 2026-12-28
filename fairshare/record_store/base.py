@@ -13,6 +13,8 @@ from fairshare.model import Column, InvalidRecord, Kind, Record, StoreName, Tabl
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
 
+OTHER_VERSION = "The data belongs to another version of FairShare. This version needs its own new, empty tables."
+
 Row = dict[str, Any]
 
 

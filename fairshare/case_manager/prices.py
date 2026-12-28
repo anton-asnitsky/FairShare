@@ -24,15 +24,13 @@ class Prices:
         self._recovery = recovery
 
     def accepts_price(self, file: CaseFile) -> bool:
-        return file.case.state == CaseState.WAITING_FOR_PRICE and file.open_split is None
+        waits = file.case.state == CaseState.WAITING_FOR_PRICE and not file.is_being_changed
+        return waits and file.open_split is None
 
     def save_split(self, file: CaseFile, price: int, message_key: str) -> None:
         """Divides the price among the apartments that take part (BR9.2) and shows the shares."""
-        proposal = file.proposal
-        if proposal is None or proposal.ruleId is None or proposal.ruleVersion is None:
-            raise DamagedData("A case waits for a price without a rule.")
-        rule = self._parts.building.rule(proposal.ruleId, proposal.ruleVersion)
-        shares = split_price(price, self._parts.building.floor_areas(), rule.exemptApartments)
+        exemptions = self._exemptions(file)
+        shares = split_price(price, self._parts.building.floor_areas(), dict(exemptions))
         sequence = max((s.sequence for s in file.splits), default=0) + 1
         split = Split(
             splitId=split_key(file.case_id, sequence),
@@ -41,10 +39,25 @@ class Prices:
             priceKey=message_key,
             price=price,
             shares=tuple(shares.items()),
-            exemptions=tuple((number, rule.exemptionReason or "") for number in rule.exemptApartments),
+            exemptions=exemptions,
         )
         file.splits.append(self._parts.store.insert_once(split))
         self._recovery.complete(file)
+
+    def _exemptions(self, file: CaseFile) -> tuple[tuple[int, str], ...]:
+        """Only a rule can exempt apartments; without one, all ten take part (BR7.12)."""
+        proposal = file.proposal
+        if proposal is None:
+            raise DamagedData("A case waits for a price without a proposal.")
+        if proposal.ruleId is None or proposal.ruleVersion is None:
+            return ()
+        rule = self._parts.building.rule(proposal.ruleId, proposal.ruleVersion)
+        return tuple((number, rule.exemptionReason or "") for number in rule.exemptApartments)
+
+    def drops_changed_shares(self, file: CaseFile) -> bool:
+        """A new price replaces shares that were changed by hand (BR9.12)."""
+        newest = max(file.splits, key=lambda split: split.sequence, default=None)
+        return newest is not None and newest.status == SplitStatus.REPLACED and newest.changeReason is not None
 
     # The four buttons. `again`: the press was started before, so its own change may be there already.
 
@@ -75,8 +88,7 @@ class Prices:
         return True
 
     def _waits_for_price_of(self, file: CaseFile, number: int) -> bool:
-        is_confirming = file.open_split is not None and file.open_split.status != SplitStatus.SHOWN
-        return file.case.state == CaseState.WAITING_FOR_PRICE and file.is_current(number) and not is_confirming
+        return file.case.state == CaseState.WAITING_FOR_PRICE and file.is_current(number) and not file.is_confirming
 
     def _withdraw(self, file: CaseFile, sequence: int, status: SplitStatus, again: bool) -> bool:
         split = file.split(sequence)

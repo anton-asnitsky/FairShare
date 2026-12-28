@@ -1,10 +1,13 @@
-"""Loads the invented building, documents, rules and residents, and the private links.
+"""Loads the invented building, documents, rules and residents, and the private links and addresses.
 
 Everything is checked first and written afterwards. Loading again changes nothing (BR1.5).
 
     python -m fairshare.load /private/links.json
 
-links.json is a list such as [{"telegramAccount": "...", "residentId": "res-04"}]. It stays on this PC.
+links.json is a list such as [{"telegramAccount": "...", "residentId": "res-04"}]. The residents'
+addresses are in the file that FAIRSHARE_ADDRESSES_FILE names, a list such as
+[{"residentId": "res-04", "address": "..."}]; only their fingerprints are saved (BR3.10). Both
+files stay on this PC.
 """
 
 import json
@@ -17,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from fairshare.clock import SystemClock
+from fairshare.identity import Fingerprints, read_address
 from fairshare.model import (
     SAFE_KEY,
     Apartment,
@@ -31,7 +35,7 @@ from fairshare.model import (
 )
 from fairshare.record_store import RecordStore, StoreError, open_record_store
 from fairshare.record_store.base import decode, key_of
-from fairshare.settings import SettingMissing, load_store_settings
+from fairshare.settings import AddressSettings, SettingMissing, load_address_settings, load_store_settings
 
 DATA = Path(__file__).parent / "data"
 FLOOR_AREAS = {**dict.fromkeys(range(1, 5), 70), **dict.fromkeys(range(5, 9), 90), 9: 120, 10: 120}
@@ -100,8 +104,11 @@ def check_building_data(data: BuildingData) -> None:
     _check_documents(data)
     _check_rules(data)
     numbers = {a.apartmentNumber for a in data.apartments}
+    taken = set()
     for resident in data.residents:
         _need(resident.apartmentNumber in numbers, f"{_name(resident)} has no apartment")
+        _need(resident.apartmentNumber not in taken, f"{_name(resident)} has the apartment of another resident")
+        taken.add(resident.apartmentNumber)
 
 
 def _check_apartments(apartments: list[Apartment]) -> None:
@@ -157,12 +164,35 @@ def read_links(path: Path, residents: list[Resident], now: datetime) -> list[Tel
     return list(links.values())
 
 
+def read_addresses(settings: AddressSettings, residents: list[Resident]) -> dict[str, str]:
+    """BR3.10: the fingerprint for each resident in the file. Problems name the resident, not the address."""
+    known, fingerprints = {resident.residentId for resident in residents}, Fingerprints(settings.fingerprint_key)
+    found: dict[str, str] = {}
+    source = _read_json(settings.file)
+    _need(isinstance(source, list), "the file of addresses is not a list")
+    for line, entry in enumerate(source, start=1):
+        fits = isinstance(entry, dict) and set(entry) == {"residentId", "address"}
+        _need(fits, f"line {line} of the file of addresses does not have the two expected fields")
+        resident_id, text = entry["residentId"], entry["address"]
+        is_known = isinstance(resident_id, str) and resident_id in known
+        _need(is_known, f"line {line} of the file of addresses names a resident that does not exist")
+        _need(resident_id not in found, f"{resident_id} is there twice in the file of addresses")
+        # Gmail gets only plain addresses, so another one could never receive a code.
+        address = read_address(text) if isinstance(text, str) and text.isascii() else None
+        _need(address is not None, f"the address of {resident_id} is not one that can be used to sign in")
+        found[resident_id] = fingerprints.of_address(address or "")
+    return found
+
+
 # --- Writing -------------------------------------------------------------------------------------
 
 
-def load(store: RecordStore, data: BuildingData, links: list[TelegramLink]) -> int:
-    """Writes what is missing and returns how many records that was."""
+def load(
+    store: RecordStore, data: BuildingData, links: list[TelegramLink], addresses: dict[str, str] | None = None
+) -> int:
+    """Writes what is missing or has a new address, and returns how many records that was."""
     with store.one_change():
+        residents = _with_addresses(store, data.residents, addresses or {})
         missing = [record for record in data.records if not _is_there(store, record)]
         for number, link in enumerate(links, start=1):
             found = store.get(TelegramLink, telegramAccount=link.telegramAccount)
@@ -172,11 +202,30 @@ def load(store: RecordStore, data: BuildingData, links: list[TelegramLink]) -> i
                 missing.append(link)
         for record in missing:
             store.insert_once(record)
-    return len(missing)
+        before = store.writes
+        for resident in residents:
+            store.update(resident)  # changes only a resident whose address is new
+        return len(missing) + store.writes - before
+
+
+def _with_addresses(store: RecordStore, residents: list[Resident], addresses: dict[str, str]) -> list[Resident]:
+    """The residents with the fingerprints of the file. Who is not in the file keeps the present one."""
+    result, owners = [], {}
+    for resident in residents:
+        present = store.get(Resident, residentId=resident.residentId) or resident
+        fingerprint = addresses.get(resident.residentId, present.emailFingerprint)
+        if fingerprint is not None:
+            other = owners.setdefault(fingerprint, resident.residentId)
+            _need(other == resident.residentId, f"{resident.residentId} has the same address as {other}")
+        result.append(replace(resident, emailFingerprint=fingerprint))
+    return result
 
 
 def _is_there(store: RecordStore, record: Record) -> bool:
     found = store.get(type(record), **key_of(record))
+    if isinstance(found, Resident) and isinstance(record, Resident):
+        # The address comes from a private file of its own, so it is no difference here (BR3.10).
+        found = replace(found, emailFingerprint=record.emailFingerprint)
     _need(found is None or found == record, f"{_name(record)} is already there with other content")
     return found is not None
 
@@ -218,12 +267,19 @@ def main(arguments: list[str]) -> int:
     try:
         data = read_building_data()
         links = read_links(Path(arguments[0]), data.residents, SystemClock().now())
+        has_file = bool(os.environ.get("FAIRSHARE_ADDRESSES_FILE", "").strip())
+        addresses = read_addresses(load_address_settings(os.environ), data.residents) if has_file else {}
         with open_record_store(load_store_settings(os.environ)) as store:
-            written = load(store, data, links)
+            written = load(store, data, links, addresses)
     except (LoadProblem, StoreError, SettingMissing, OSError) as error:
         print(f"Loading stopped: {error}")
         return 1
-    print(f"Loading is complete: {written} new records, {len(links)} linked accounts.")
+    if not has_file:
+        print("FAIRSHARE_ADDRESSES_FILE is not set, so no addresses were loaded.")
+    print(
+        f"Loading is complete: {written} new or changed records, {len(links)} linked accounts, "
+        f"{len(addresses)} addresses."
+    )
     return 0
 
 

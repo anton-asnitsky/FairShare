@@ -45,7 +45,7 @@ export function build() {
     const sources = Object.assign({}, ...SOURCES.map((source) => source(serviceUrl)));
     for (const [name, nodes] of Object.entries(sources)) {
       const flow = finished(`${label}: ${name[0].toUpperCase()}${name.slice(1)}`, nodes);
-      files[`u1/${set}/${name}.json`] = `${JSON.stringify(flow, null, 2)}\n`;
+      files[`ready/${set}/${name}.json`] = `${JSON.stringify(flow, null, 2)}\n`;
     }
   }
   return files;

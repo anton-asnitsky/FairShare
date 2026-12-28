@@ -5,9 +5,9 @@ $Root = Split-Path -Parent $PSScriptRoot
 # Each copy of FairShare has its own settings, containers, ports, data and bot (BR11.9).
 function Get-CopySettings([string]$Copy) {
     if ($Copy -eq 'test') {
-        return @{ Env = '.env.test'; Project = 'fairshare-test'; Links = 'links.test.json'; Port = '8041'; NocoPort = '18091' }
+        return @{ Env = '.env.test'; Project = 'fairshare-test'; Links = 'links.test.json'; Addresses = 'addresses.test.json'; Port = '8041'; NocoPort = '18091' }
     }
-    return @{ Env = '.env'; Project = 'fairshare'; Links = 'links.json'; Port = '8040'; NocoPort = '18090' }
+    return @{ Env = '.env'; Project = 'fairshare-2'; Links = 'links.json'; Addresses = 'addresses.json'; Port = '8040'; NocoPort = '18090' }
 }
 
 function Assert-Setup([hashtable]$Settings) {
