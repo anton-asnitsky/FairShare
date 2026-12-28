@@ -44,6 +44,13 @@
 - **Construction Iteration**: unit-major
 - **Construction Execution**: serial
 
+- **Unit Ownership**: solo
+
+- **Skeleton Stance**: scope-dependent
+
+
+
+
 ## Phase Progress
 <!-- Status values: Pending, Active, Verified, Skipped -->
 
@@ -104,7 +111,7 @@
 - **Current Stage**: functional-design
 - **Next Stage**: code-generation
 - **Status**: Running
-- **Last Updated**: 2026-12-27T19:35:26Z
+- **Last Updated**: 2026-12-28T08:42:48Z
 
 ## Session Resume Point
 - **Last Completed Stage**: units-generation
