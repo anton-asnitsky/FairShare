@@ -471,6 +471,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -509,6 +512,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -553,6 +559,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -603,6 +612,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -665,6 +677,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -733,6 +748,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -807,6 +825,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -893,6 +914,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -985,6 +1009,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -1083,6 +1110,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -1193,6 +1223,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -1309,6 +1342,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {
@@ -1431,6 +1467,9 @@
           "parse_mode": "HTML"
         }
       },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "onError": "continueRegularOutput"
     },
     {

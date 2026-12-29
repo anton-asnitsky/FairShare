@@ -158,7 +158,7 @@ A flow that you run by hand in the editor is still kept for you alone for a whil
 
 To try a step of Messages by hand later, unpublish it first and publish it again afterwards. Until then the bot does not answer anyone.
 
-Never export a flow back into this folder: the export would contain the number. To change a flow, edit `flows\src\` and run `node flows/build.mjs`. After importing a file again, repeat steps 7 to 9.
+Never export a flow back into this folder: the export would contain the number. To change a flow, edit `flows\src\` and run `node flows/build.mjs`. After importing a file again, repeat steps 7 to 9. If FairShare itself changed too, start its new version first: the new **Deliver** with an old service can send some messages twice.
 
 ### The second copy, for the test bot
 

@@ -58,7 +58,8 @@ def test_one_message_at_a_time_for_each_chat_in_their_order(desk):
     desk.ask("a")
     desk.ask("b")
     desk.ask("c", chat=account(2))
-    assert desk.collect() == ["askPlace:a", "askPlace:c"]
+    assert desk.collect() == ["askPlace:a"]
+    assert desk.collect() == ["askPlace:c"]
     assert desk.collect() == []  # both chats have a message on its way
     desk.outbox.report_delivery("askPlace:a", Outcome.DELIVERED)
     assert desk.collect() == ["askPlace:b"]
@@ -68,8 +69,9 @@ def test_workflow_10_a_later_message_does_not_overtake_one_that_waits_for_its_ne
     desk.ask("a")
     desk.ask("b")
     desk.ask("c", chat=account(2))
-    assert desk.collect() == ["askPlace:a", "askPlace:c"]
+    assert desk.collect() == ["askPlace:a"]
     desk.outbox.report_delivery("askPlace:a", Outcome.RETRY)
+    assert desk.collect() == ["askPlace:c"]
     assert desk.collect() == []
     desk.clock.move(minutes=1)
     assert desk.collect() == ["askPlace:a"]
@@ -93,11 +95,11 @@ def test_workflow_10_a_message_that_always_fails_does_not_block_its_chat_for_goo
     assert desk.collect() == ["askPlace:bad"]  # it is still tried
 
 
-def test_e5_hands_over_at_most_20_messages(desk):
-    for number in range(25):
+def test_e5_hands_over_one_message_at_a_time(desk):
+    """A quick retry in n8n repeats a step with all its messages, so others would arrive twice."""
+    for number in range(3):
         desk.ask(f"r{number}", chat=str(number + 1))
-    assert len(desk.collect()) == 20
-    assert len(desk.collect()) == 5
+    assert [len(desk.collect()) for _ in range(4)] == [1, 1, 1, 0]
 
 
 def test_br11_5_without_a_result_it_is_sent_again_after_2_minutes(desk):

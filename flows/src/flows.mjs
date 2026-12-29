@@ -101,7 +101,7 @@ export const flows = (serviceUrl) => ({
     'Write log': [n.writeLog(), []],
   },
 
-  // Workflow 10. Each round takes one message for each chat, so they stay in their order.
+  // Workflow 10. Each round takes one message, so they stay in their order and a retry repeats only that one.
   deliver: {
     'Called by a flow': [n.calledByFlow(), [['Settings']]],
     Settings: [n.settings(serviceUrl, false), [['Collect']]],
