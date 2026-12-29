@@ -1,6 +1,6 @@
 # Requirements across both pieces
 
-**Verdict: FAIL, because two of 99 items have no full proof yet: NFR12 and NFR18.** All 66 functional requirements are built, and all 15 success criteria have an automated test.
+**Verdict: FAIL, because one of 99 items has no proof: NFR18. Anton accepted this gap on 29 December 2026.** All 66 functional requirements are built, and all 15 success criteria have an automated test.
 
 U1 is `u1-report-to-split`, U2 is `u2-signin-and-exceptions`. Built in the step Code Generation. File names are relative to `fairshare/` unless a folder is given.
 
@@ -92,7 +92,7 @@ The automatic trace lists NFR1 to NFR18 as uncovered, because the trace files of
 | NFR9 | BR11.4, BR11.5, BR11.15 | Covered |
 | NFR10 | BR11.5, BR11.6, BR11.7, BR5.6 | Covered |
 | NFR11 | BR11.10 | Covered |
-| NFR12 | BR4.7, service part only | **Not measured in the demo setup** |
+| NFR12 | BR4.7, service part only | Measured live after the fix: replies 15 of 16, proposals 10 of 10 |
 | NFR13 | BR11.9 | Covered |
 | NFR14 | BR11.11, BR8.16 | Covered |
 | NFR16, NFR17 | Tests and `.github/workflows/tests.yml` | Covered |

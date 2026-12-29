@@ -94,7 +94,10 @@ def test_br11_5_a_resident_who_cannot_be_reached_is_reported_at_once(world):
     world.write(ME, "The lift doors open slowly")
     world.press("approve:1:1")
     flow = client(world)
-    decision = next(m for m in flow.post("/collect").json()["messages"] if m["chat"] == ME)
+    chats = {}
+    while found := flow.post("/collect").json()["messages"]:
+        chats[found[0]["chat"]] = found[0]
+    decision = chats[ME]
     flow.post("/delivery", json={"id": decision["id"], "outcome": "unreachable"})
     assert len(world.messages("deliveryProblem")) == 1
 

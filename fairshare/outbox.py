@@ -12,7 +12,7 @@ from fairshare.model import Audience, DeliveryStatus, MessageKind, OutgoingMessa
 from fairshare.record_store import RecordStore
 from fairshare.texts import Buttons
 
-AT_ONCE = 20
+AT_ONCE = 1  # n8n repeats a failed step with all its messages, so with more others would arrive twice
 NO_RESULT_AFTER = timedelta(minutes=2)
 LONGEST_WAIT = 30  # minutes
 BLOCKING_TRIES = 3  # after these, 7 minutes in all, a message no longer holds back later ones
@@ -95,7 +95,7 @@ class Outbox:
         return self._store.get(OutgoingMessage, messageId=f"{kind}:{cause}") is not None
 
     def collect(self) -> Sequence[OutgoingMessage]:
-        """The next messages to send, oldest first, one for each chat (E5).
+        """The next message to send, the oldest one whose chat is free (E5).
 
         While a message is on its way, later ones for the same chat wait. They also wait for the
         next try of an older one, but only a few times, so one bad message cannot block a chat for

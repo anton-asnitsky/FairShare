@@ -83,7 +83,8 @@ export const tellHead = (text = '={{ $json.message }}', buttons = 0) => {
   return made;
 };
 
-export const deliverMessage = (buttons) => sendMessage('={{ $json.chat }}', buttons, GO_ON);
+/** One message at a time, because a retry repeats the step with all its messages. */
+export const deliverMessage = (buttons) => sendMessage('={{ $json.chat }}', buttons, { ...AGAIN, ...GO_ON });
 
 export const safetyMessage = (text) => {
   const made = sendMessage('={{ $json.chat }}', 0, { ...AGAIN, ...TWO_WAYS });

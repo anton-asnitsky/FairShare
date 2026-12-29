@@ -7,14 +7,14 @@ const message = (id, chat, text = 'Hello', values = []) => ({
   id, chat, text, buttons: values.length ? [values.map((value) => ({ label: value.split(':')[0], value }))] : [],
 });
 
-/** Like the service: one message for each chat until its result is reported. */
+/** Like the service: one message at a time, and none for a chat until its last result is reported. */
 function outbox(waiting) {
   const onTheWay = new Set();
   const results = [];
   const service = (path, body) => {
     if (path === '/collect') {
       const chats = new Set([...onTheWay].map((sent) => sent.chat));
-      const messages = waiting.filter((m) => !onTheWay.has(m) && !chats.has(m.chat) && chats.add(m.chat));
+      const messages = waiting.filter((m) => !onTheWay.has(m) && !chats.has(m.chat)).slice(0, 1);
       messages.forEach((m) => onTheWay.add(m));
       return { messages };
     }
@@ -68,6 +68,17 @@ test('BR11.5 the result of Telegram is reported', () => {
       if (chat === 'A') throw new Error(problem);
     });
     assert.deepEqual([...seen.results].sort(), [['a', outcome], ['b', 'delivered']]);
+  }
+});
+
+test('NFR12 a send that fails for a moment is tried again at once, and nobody gets a message twice', () => {
+  for (const [failures, outcome] of [[1, 'delivered'], [2, 'delivered'], [3, 'retry']]) {
+    let left = failures;
+    const seen = deliver([message('a', 'A', 'one', ['approve:1:1']), message('b', 'B')], ({ chat }) => {
+      if (chat === 'A' && left-- > 0) throw new Error('connect ETIMEDOUT');
+    });
+    assert.deepEqual(seen.results, [['a', outcome], ['b', 'delivered']]);
+    assert.deepEqual(seen.sent.map(({ chat }) => chat), outcome === 'retry' ? ['B'] : ['A', 'B']);
   }
 });
 
