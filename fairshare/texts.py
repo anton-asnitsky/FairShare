@@ -6,12 +6,13 @@ invisible breaks so that Telegram makes no links or commands of it (BR4.10).
 
 import re
 from collections.abc import Collection, Sequence
-from datetime import date
+from datetime import date, datetime
 
 from fairshare.building_records import Citation
 from fairshare.cost_splitter import LineProblem, format_money
 from fairshare.model import (
     MAX_REASON,
+    AiProblem,
     AnswerMeaning,
     Audience,
     ButtonAction,
@@ -24,12 +25,14 @@ from fairshare.model import (
     Proposal,
     ProposalSource,
     Report,
+    Rule,
     RuleStatus,
     Split,
     SplitStatus,
     UnclearReason,
     number_of,
 )
+from fairshare.settings import AiProvider
 
 LIMIT = 4000  # Telegram allows 4096 UTF-16 units
 SHORTENED = " ... (shortened)"
@@ -95,6 +98,39 @@ def words(value: str) -> str:
     return re.sub(r"(?<=[a-z])([A-Z])", lambda m: f" {m[1].lower()}", value)
 
 
+# How a place and a fault are named in a question for the search (BR14.4).
+FAULTS_IN_A_QUESTION = {
+    Fault.LEAK: "a leak",
+    Fault.BURST_PIPE: "a burst pipe",
+    Fault.BLOCKED_DRAIN: "a blocked drain",
+    Fault.BROKEN_LIGHT: "a broken light",
+    Fault.BROKEN_DOOR_OR_GATE: "a broken door or gate",
+    Fault.WALL_CRACK: "a crack in the wall",
+    Fault.ROUTINE_LIFT_FAULT: "a routine fault of the lift",
+    Fault.LIFT_REPAIR_OUTSIDE_CONTRACT: "a lift repair that the service contract does not cover",
+    Fault.PESTS: "pests",
+    Fault.NOISE: "noise",
+}
+PLACES_IN_A_QUESTION = {
+    Place.ROOF: " in the roof",
+    Place.LOBBY: " in the lobby",
+    Place.STAIRWELL: " in the stairwell",
+    Place.LIFT: " in the lift",
+    Place.PARKING: " in the parking area",
+    Place.GARDEN: " in the garden",
+    Place.OUTSIDE_WALLS: " in the outside walls",
+    Place.MAIN_PIPES: " in the main pipes",
+    Place.INSIDE_APARTMENT: " inside an apartment",
+}
+
+
+def who_pays(place: str, fault: str) -> str:
+    """Such as "Who pays for a broken light in the garden?". Made from the lists, never from a resident's words."""
+    what = FAULTS_IN_A_QUESTION.get(Fault(fault), "a repair")
+    is_named = place == Place.LIFT and fault in (Fault.ROUTINE_LIFT_FAULT, Fault.LIFT_REPAIR_OUTSIDE_CONTRACT)
+    return f"Who pays for {what}{'' if is_named else PLACES_IN_A_QUESTION.get(Place(place), '')}?"
+
+
 def place(value: str, apartment: int | None) -> str:
     return f"inside apartment {apartment}" if value == Place.INSIDE_APARTMENT else words(value)
 
@@ -155,6 +191,175 @@ def ask_place() -> str:
         "Where is it? Please write the place of the fault, for example: the roof, the lobby, or my apartment.",
         "Please answer within 30 minutes.",
     )
+
+
+def choose_kind(message_key: str, text: str) -> tuple[str, Buttons]:
+    """An unsure text (BR12.5). It is shortened in this message only."""
+    before, after = _to(Audience.RESIDENT, "Is this a question or a fault report?", '"'), '"'
+    shown = shorten(reported_words(text), LIMIT - units(before) - units(after))
+    buttons = (("Question", f"{ButtonAction.QUESTION}:{message_key}"), ("Fault", f"{ButtonAction.FAULT}:{message_key}"))
+    return before + shown + after, (buttons,)
+
+
+# Answers to questions (BR13.5 to BR13.7). Every word is fixed, or comes from the stored records.
+
+
+NOT_LEGAL_ADVICE = (
+    "This is what the document says. It is not legal advice. To report a fault, write what is broken and where."
+)
+
+
+def cannot_answer() -> str:
+    """For every reason the same, and without saying why (BR13.7)."""
+    return _to(Audience.RESIDENT, "I cannot answer this, ask the committee")
+
+
+def too_many_questions(in_a_day: bool) -> str:
+    if in_a_day:
+        first = "You have asked 30 questions in the last 24 hours. Please try again tomorrow."
+    else:
+        first = "You have asked 10 questions in the last hour. Please try again later."
+    return _to(Audience.RESIDENT, f"{first} You can still report a fault.")
+
+
+def document_answer(citation: Citation, now: datetime) -> str:
+    """The whole stored clause (BR13.5), and whether it ended or was only proposed (BR13.6)."""
+    lines = [f"{citation.label_with_version}:", f'"{citation.clause.text}"']
+    if citation.valid_until and citation.has_ended(now):
+        day = citation.valid_until
+        lines.append(f"This document ended on {day.day} {day:%B} {day.year}.")
+    if citation.is_only_proposed:
+        lines.append("This was only proposed. It was not decided.")
+    return _to(Audience.RESIDENT, *lines, NOT_LEGAL_ADVICE)
+
+
+# Own reports (workflow 24). No number of another apartment is ever in them (BR13.8).
+
+
+def own_reports(lines: Sequence[str]) -> str:
+    return _to(Audience.RESIDENT, *(["Your reports:", *lines] if lines else ["You have no reports."]))
+
+
+def and_more(count: int) -> str:
+    return f"and {count} more"
+
+
+def own_report(fault: str, waits_for_place: bool) -> str:
+    """A report without a case."""
+    name = "A report" if fault == Fault.UNKNOWN else words(fault).capitalize()
+    return f"{name}: {'waiting for your answer: where is it?' if waits_for_place else 'being handled.'}"
+
+
+def own_case(
+    case: Case,
+    decided: Proposal | None,
+    citation: Citation | None,
+    share: int | None,
+    all_take_part: bool,
+    apartment: int,
+) -> str:
+    """One case in one line. `decided` is missing until the committee has decided (BR13.8)."""
+    start = f"Case {case.caseId}: {_own_place(case, apartment)}, {words(case.fault)}."
+    if case.state == CaseState.REJECTED:
+        return f"{start} Closed without a decision."
+    if case.state == CaseState.WAITING_FOR_PRICE:
+        return f"{start} Waiting for the price."
+    if decided is None:
+        return f"{start} Waiting for a decision."
+    is_own = decided.payer == Payer.PRIVATE_OWNER and decided.responsibleApartment == apartment
+    if decided.payer == Payer.SHARED:
+        payer_ = f"the cost is shared by {'all apartments' if all_take_part else 'the apartments that take part'}"
+        end = f" Your share: {format_money(share)}." if share is not None else ""
+    elif decided.payer == Payer.COVERED:
+        payer_, end = "covered by a contract or warranty", " No share is charged."
+    elif is_own:
+        payer_, end = "paid by you", ""
+    else:
+        payer_ = "paid by the owner of the apartment where the fault started"
+        end = " No share is charged to the others."
+    state = "Closed" if case.state == CaseState.CLOSED else "Decided"
+    if decided.source == ProposalSource.NONE:
+        state = "Closed. Decided by the committee" if state == "Closed" else "Decided by the committee"
+    source = f" ({citation.label_with_version})" if citation else ""
+    return f"{start} {state}: {payer_}{source}.{end}"
+
+
+def _own_place(case: Case, apartment: int) -> str:
+    if case.place != Place.INSIDE_APARTMENT:
+        return words(case.place)
+    return "inside your apartment" if case.placeApartment == apartment else "inside an apartment"
+
+
+# A possible share (workflow 25). It is never a decision, and shows the own apartment only (BR13.12).
+REPAIRS = {
+    Place.ROOF: "roof repair",
+    Place.LOBBY: "repair in the lobby",
+    Place.STAIRWELL: "repair in the stairwell",
+    Place.LIFT: "lift repair",
+    Place.PARKING: "repair in the parking area",
+    Place.GARDEN: "repair in the garden",
+    Place.OUTSIDE_WALLS: "repair of the outside walls",
+    Place.MAIN_PIPES: "repair of the main pipes",
+    Place.INSIDE_APARTMENT: "repair inside an apartment",
+}
+NOT_DECIDED = "This is not decided."
+OUTSIDE_CONTRACT = ", if the contract does not cover the repair"
+
+
+def recorded_shares(cases: Sequence[tuple[int, str, str, int]]) -> str:
+    """BR13.9: what was confirmed, also when the shares were changed by hand."""
+    lines = [
+        f"Case {number} ({words(where)}, {words(fault)}): your recorded share is {format_money(share)}."
+        for number, where, fault, share in cases
+    ]
+    return _to(Audience.RESIDENT, *lines)
+
+
+def possible_share(rule: Rule, price: int, share: int, source: Citation) -> str:
+    return _by_rule(
+        f"If the {REPAIRS[Place(rule.place)]} costs {format_money(price)}, "
+        f"your share would be {format_money(share)}{_condition(rule)}. {NOT_DECIDED}",
+        rule,
+        source,
+    )
+
+
+def possible_part(rule: Rule, area: int, total: int, source: Citation) -> str:
+    """Without a price: the part, not an amount."""
+    return _by_rule(
+        f"The cost of a {REPAIRS[Place(rule.place)]} would be shared by floor area{_condition(rule)}. "
+        f"Your part is {area} of {total} m². {NOT_DECIDED}",
+        rule,
+        source,
+    )
+
+
+def exempt_share(rule: Rule, source: Citation) -> str:
+    reason = (rule.exemptionReason or "").rstrip(".")
+    return _by_rule(f"Your share would be {format_money(0)}. {reason}. {NOT_DECIDED}", rule, source)
+
+
+def covered_share(rule: Rule, source: Citation) -> str:
+    return _by_rule("The contract covers this. No share is charged.", rule, source)
+
+
+def private_share(rule: Rule, source: Citation) -> str:
+    return _by_rule(
+        "The owner of the apartment where the fault started pays. No share is charged to the others. " + NOT_DECIDED,
+        rule,
+        source,
+    )
+
+
+def _condition(rule: Rule) -> str:
+    return OUTSIDE_CONTRACT if rule.fault == Fault.LIFT_REPAIR_OUTSIDE_CONTRACT else ""
+
+
+def _by_rule(text: str, rule: Rule, source: Citation) -> str:
+    """Names the place and the fault of the rule, so that the resident sees if it is about something else."""
+    where = "inside an apartment" if rule.place == Place.INSIDE_APARTMENT else words(rule.place)
+    used = f"Rule used: {where}, {words(rule.fault)}."
+    return _to(Audience.RESIDENT, f"{text} {used} Source: {source.label_with_version}.")
 
 
 # Fixed texts of the sign-in. None of them shows whether an address is known (BR3.4 to BR3.8).
@@ -616,6 +821,25 @@ def _case_now(case: Case | None, split: Split | None) -> str:
 
 def delivery_problem(case_id: int) -> str:
     return _to(Audience.COMMITTEE_HEAD, f"Case {case_id}: the message to the resident could not be delivered.")
+
+
+AI_COMPANIES = {AiProvider.OPENAI: "OpenAI", AiProvider.GEMINI: "Google"}
+AI_PROBLEMS = {
+    AiProblem.CREDIT: "the prepaid credit at {company} is used up",
+    AiProblem.KEY: "{company} does not accept the key",
+    AiProblem.LIMIT: "the limit at {company} is used up",
+}
+
+
+def ai_problem(cause: str, provider: str) -> str:
+    """BR13.20. An unread question becomes a case as well (BR12.9)."""
+    why = AI_PROBLEMS[AiProblem(cause)].format(company=AI_COMPANIES[AiProvider(provider)])
+    return _to(
+        Audience.COMMITTEE_HEAD,
+        f"FairShare cannot use the AI: {why}.",
+        "Until this is solved, new texts of residents, also questions, can reach you unread. "
+        'Questions about the documents can get "I cannot answer".',
+    )
 
 
 def charge_problem(case_id: int) -> str:

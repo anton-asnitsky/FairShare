@@ -1,11 +1,10 @@
 """The place is never guessed: the live test of 28 December 2026, from the model's answer to the case."""
 
-import httpx
 import pytest
 
 from fairshare.ai_assistant import AiAssistant
 from tests.u1.helpers import account
-from tests.u1.test_ai_assistant import INSIDE, ROOF, reply
+from tests.u1.test_ai_assistant import INSIDE, ROOF, gemini, reply
 from tests.u1.world import World
 
 ME = account(4)
@@ -19,13 +18,13 @@ def world():
 def let_the_model_answer(world, *answers):
     """The real AiAssistant with recorded answers takes the place of the ready-made readings."""
     replies = [reply(answer) for answer in answers]
-    world.reader = AiAssistant("invented-key", "some-model", httpx.MockTransport(lambda _: replies.pop(0)))
+    world.reader = AiAssistant(gemini(lambda _: replies.pop(0)))
     world.restart()
 
 
 def test_fr4_2_ac6_two_messages_give_one_case_on_the_roof(world):
     guessed = {**INSIDE, "apartment": 4, "placeWords": None}
-    on_the_roof = {**ROOF, "placeWords": "on the roof", "isFault": False, "fault": "unknown"}
+    on_the_roof = {**ROOF, "placeWords": "on the roof", "reportsFault": "no", "fault": "unknown"}
     let_the_model_answer(world, guessed, on_the_roof)
     world.write(ME, "There's a leak")
     assert world.case() is None

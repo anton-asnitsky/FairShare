@@ -297,7 +297,7 @@ def test_r15_a_judgement_made_meanwhile_wins():
 
     def slow(text_, apartment):
         world.reader.read = lambda *_: reading("lobby", "brokenLight")
-        world.service.router._cases.reports._busy.clear()  # as if another process had no idea of this one
+        world.service.router._texts._busy.clear()  # as if another process had no idea of this one
         world.service.router.carry_on("a")
         return reading("roof", "leak")
 

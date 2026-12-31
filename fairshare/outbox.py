@@ -17,7 +17,7 @@ NO_RESULT_AFTER = timedelta(minutes=2)
 LONGEST_WAIT = 30  # minutes
 BLOCKING_TRIES = 3  # after these, 7 minutes in all, a message no longer holds back later ones
 
-# Without an approval a resident gets nothing else (BR10.2, now BR10.7).
+# Without an approval a resident gets nothing else (BR10.2, BR10.7, now BR13.15).
 RESIDENT_KINDS = {
     MessageKind.ASK_PLACE,
     MessageKind.NOT_REGISTERED,
@@ -26,6 +26,10 @@ RESIDENT_KINDS = {
     MessageKind.WRONG_CODE,
     MessageKind.SIGNED_IN,
     MessageKind.DECISION,
+    MessageKind.CHOOSE_KIND,
+    MessageKind.ANSWER,
+    MessageKind.QUESTION_REFUSED,
+    MessageKind.QUESTION_LIMIT,
 }
 
 
@@ -54,8 +58,11 @@ class Outbox:
         self._clock = clock
         self._head_chat = head_chat
 
-    def to_resident(self, kind: MessageKind, about: About, chat: str | None, text: str) -> None:
-        self._prepare(kind, Audience.RESIDENT, about, chat, text, ())
+    def to_resident(self, kind: MessageKind, about: About, chat: str | None, text: str, buttons: Buttons = ()) -> None:
+        """Only the question "Question or Fault?" has buttons for a resident (BR12.5)."""
+        if buttons and kind is not MessageKind.CHOOSE_KIND:
+            raise NotAllowed(f"{kind} cannot have buttons for a resident.")
+        self._prepare(kind, Audience.RESIDENT, about, chat, text, buttons)
 
     def to_committee_head(
         self, kind: MessageKind, about: About, chat: str | None, text: str, buttons: Buttons = ()
@@ -93,6 +100,12 @@ class Outbox:
 
     def is_prepared(self, kind: MessageKind, cause: str) -> bool:
         return self._store.get(OutgoingMessage, messageId=f"{kind}:{cause}") is not None
+
+    def empty(self, kind: MessageKind, cause: str) -> None:
+        """Forgets the words of a message that was delivered or has failed (BR12.12)."""
+        message = self._store.get(OutgoingMessage, messageId=f"{kind}:{cause}")
+        if message and message.text and message.status in (DeliveryStatus.DELIVERED, DeliveryStatus.FAILED):
+            self._store.update(replace(message, text=""))
 
     def collect(self) -> Sequence[OutgoingMessage]:
         """The next message to send, the oldest one whose chat is free (E5).

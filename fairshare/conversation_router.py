@@ -1,4 +1,4 @@
-"""ConversationRouter: decides what a message means, once, and has it done (workflows 3, 5, 7, 12 to 14, 16, 17).
+"""ConversationRouter: decides what a message means, once, and has it done (workflows 3, 7, 12 to 14, 16, 17, 19 to 21).
 
 The meaning is saved with the message key before anything else changes (BR11.2). A repeat, and the
 work after a crash, do the same again; every step looks first whether its result is already there.
@@ -9,19 +9,22 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
+from time import monotonic
 
 from fairshare import texts
 from fairshare.case_manager import STEPS, Answer, CaseFile, CaseManager, NextStep, Parts, next_step
 from fairshare.cost_splitter import parse_price
 from fairshare.identity import SignIn, read_address, read_code
+from fairshare.incoming_texts import IncomingTexts
 from fairshare.logs import log_failure
 from fairshare.model import (
+    CHOICES_OF_A_TEXT,
+    MAX_ATTEMPTS,
     MAX_REASON,
     AnswerMeaning,
     AwaitedInput,
     AwaitedKind,
     ButtonAction,
-    Case,
     CaseEvent,
     CaseState,
     DraftKind,
@@ -30,6 +33,7 @@ from fairshare.model import (
     HandledMessage,
     HandledResult,
     HandledStatus,
+    IncomingText,
     Meaning,
     MessageKind,
     OutgoingMessage,
@@ -38,15 +42,20 @@ from fairshare.model import (
     ProposalStatus,
     Report,
     SplitStatus,
+    TextRoute,
+    TextStatus,
     number_of,
     report_key,
     split_key,
 )
 from fairshare.outbox import About
+from fairshare.question_desk import QuestionDesk
 
 BUTTON = re.compile(r"([a-z]{1,20}):([1-9]\d{0,8})(?::([1-9]\d{0,8}))?(?::([A-Za-z0-9]{1,30}))?", re.ASCII)
 # "Open a case" names an emergency by the key of its message, not a case.
 OPEN_BUTTON = re.compile(rf"{ButtonAction.OPEN}:(tg-[0-9]{{1,20}})")
+# The two buttons of a resident name a text by the key of its message (BR12.6).
+CHOICE_BUTTON = re.compile(rf"({'|'.join(CHOICES_OF_A_TEXT)}):(tg-[0-9]{{1,15}})")
 # The fourth part of a button value: what was chosen from a list (BR8.14).
 CHOICES = {
     ButtonAction.SET_PLACE: {texts.KEEP, *Place} - {Place.UNKNOWN},
@@ -54,7 +63,7 @@ CHOICES = {
     ButtonAction.SET_PAYER: {*Payer} - {Payer.UNCLEAR},
     ButtonAction.SET_APARTMENT: {str(number) for number in range(1, 11)},
 }
-FROM_REPORTS = (Meaning.REPORT, Meaning.PLACE_ANSWER)
+FROM_REPORTS = (Meaning.REPORT, Meaning.PLACE_ANSWER)  # only in backups of the first release
 AWAITED_TEXTS = {
     AwaitedKind.PRICE: Meaning.PRICE,
     AwaitedKind.REASON: Meaning.REASON,
@@ -102,18 +111,31 @@ class Press:
     number: int | None = None
     choice: str | None = None
     emergency: str = ""  # only for "Open a case": the key of the emergency message
+    text: str = ""  # only for Question and Fault: the key of the text
 
 
+GO_ON_TIME = 25.0  # seconds in which E2 may begin another text; one text takes up to 30, and the flow waits 60
 START = "/start"  # sent by Telegram's Start button; says nothing about a fault
 
 
 class ConversationRouter:
-    def __init__(self, parts: Parts, cases: CaseManager, sign_in: SignIn) -> None:
+    def __init__(
+        self,
+        parts: Parts,
+        cases: CaseManager,
+        sign_in: SignIn,
+        texts_: IncomingTexts,
+        questions: QuestionDesk,
+        seconds: Callable[[], float] = monotonic,
+    ) -> None:
+        self._seconds = seconds
         self._parts = parts
         self._sign_in = sign_in
         self._store = parts.store
         self._waiting = parts.waiting
         self._cases = cases
+        self._texts = texts_
+        self._questions = questions
 
     # --- E1, E2, E3, E8 --------------------------------------------------------------------------
 
@@ -139,6 +161,10 @@ class ConversationRouter:
         handled = self._store.get(HandledMessage, messageKey=message_key)
         if handled is None or handled.status == HandledStatus.FINISHED:
             return True
+        if handled.meaning == Meaning.TEXT:
+            return self._advance_with_next(message_key)
+        if handled.meaning == Meaning.CHOICE:
+            return self.advance_text(f"tg-{handled.targetNumber}")
         if handled.reportId is not None:
             return self.advance(handled.reportId)
         if handled.meaning not in (Meaning.BUTTON, Meaning.REASON):
@@ -157,9 +183,11 @@ class ConversationRouter:
             _, apartment = self.sender(message.account)
             self._cases.emergencies.save(message.key, message.text or "", apartment, message.received_at, alerted_at)
 
-    # --- What a message means (BR8.10, now BR8.20) -----------------------------------------------
+    # --- What a message means (BR8.10, BR8.20, now BR12.1) ---------------------------------------
 
     def _first_time(self, message: Message, press: Press | None) -> Result:
+        if press and press.text:  # for every resident, so before the check of the committee head
+            return self._first_choice(message, press)
         is_head = self._parts.identity.is_committee_head(message.account)
         if press and not is_head:  # BR8.5, BR8.24: refused in one step, so nothing can be completed later
             log_failure("button", f"{press.action} refused: not the committee head", press.case_id)
@@ -175,13 +203,9 @@ class ConversationRouter:
         return self._work(handled, message, again=False)
 
     def _meaning_of_text(self, message: Message, is_head: bool) -> HandledMessage:
-        def means(meaning: Meaning, report_id: str | None = None, case_id: int | None = None) -> HandledMessage:
+        def means(meaning: Meaning, case_id: int | None = None) -> HandledMessage:
             return HandledMessage(
-                messageKey=message.key,
-                meaning=meaning,
-                reportId=report_id,
-                caseId=case_id,
-                receivedAt=message.received_at,
+                messageKey=message.key, meaning=meaning, caseId=case_id, receivedAt=message.received_at
             )
 
         text, signed_in = message.text or "", self._parts.identity.resident_of(message.account) is not None
@@ -195,10 +219,7 @@ class ConversationRouter:
             return means(Meaning.SIGN_IN_EMAIL if address else Meaning.SIGN_IN_CODE if code else Meaning.NOT_LINKED)
         if address or code:  # BR3.9: never a report, so it is not stored and no AI model sees it
             return means(Meaning.ALREADY_SIGNED_IN)
-        place = self._waiting.awaited(message.account, AwaitedKind.PLACE)
-        if place and message.received_at <= place.expiresAt and self.waits_for_place(place.reportId or ""):
-            return means(Meaning.PLACE_ANSWER, report_id=place.reportId)
-        return means(Meaning.REPORT, report_id=report_key(message.key))
+        return means(Meaning.TEXT)  # a fault or a question: the reading decides (BR12.3)
 
     def _awaited_from_head(self, message: Message) -> AwaitedInput | None:
         """The price, reason or shares that this text answers. Usually one is awaited at a time (BR8.21)."""
@@ -215,29 +236,31 @@ class ConversationRouter:
             # Otherwise the price was already accepted, and only the end of the waiting was not saved.
         return None
 
-    def waits_for_place(self, report_id: str) -> bool:
-        report = self._store.get(Report, reportId=report_id)
-        if report is None or next_step(report) is not NextStep.WAIT_FOR_PLACE:
-            return False
-        return not self._store.find(Case, originKey=report_id)
+    def _first_choice(self, message: Message, press: Press) -> Result:
+        """Question or Fault. A wrong or late press is refused in one step and without a message (BR12.6)."""
+        handled = _button_message(message, press)
+        if not self._texts.can_choose(press.text, message.account, message.received_at):
+            self._store.insert_once(self._finished(handled, HandledResult.REFUSED))
+            return Result.REFUSED
+        self._store.insert_once(handled)
+        return self._work(handled, message, again=False)
 
     # --- Doing it --------------------------------------------------------------------------------
 
     def _work(self, handled: HandledMessage, message: Message, again: bool) -> Result:
         text = message.text or ""
         match handled.meaning:
-            case Meaning.REPORT:
-                resident_id = self._parts.identity.resident_of(message.account)
-                if resident_id is None:  # unlinked since the first try
+            case Meaning.TEXT:
+                key, resident_id = handled.messageKey, self._parts.identity.resident_of(message.account)
+                if resident_id is None and self._texts.get(key) is None:  # unlinked since the first try
                     return self._finish(handled, HandledResult.NOT_SAVED)
-                self._cases.reports.save_report(handled.messageKey, resident_id, text, handled.receivedAt)
+                self._texts.save(key, resident_id or "", message.account, text, handled.receivedAt)
                 return Result.MORE_WORK
-            case Meaning.PLACE_ANSWER:
-                report_id = handled.reportId or ""
-                if not self._cases.reports.save_answer(report_id, handled.messageKey, text, handled.receivedAt):
-                    return self._finish(handled, HandledResult.NOT_SAVED)
-                self._waiting.end(AwaitedKind.PLACE, report_id=report_id)
-                return Result.MORE_WORK
+            case Meaning.CHOICE:  # only an account that may press gets this far
+                return self._finish_or_go_on(handled, self._choose(handled))
+            case Meaning.REPORT | Meaning.PLACE_ANSWER:  # begun by the first release
+                known = self._store.get(Report, reportId=handled.reportId)
+                return Result.MORE_WORK if known else self._finish(handled, HandledResult.NOT_SAVED)
             case Meaning.PRICE:
                 return self._finish(handled, self._price(handled, message))
             case Meaning.SHARES:
@@ -274,6 +297,93 @@ class ConversationRouter:
     def _finished(self, handled: HandledMessage, result: HandledResult) -> HandledMessage:
         now = self._parts.clock.now()
         return replace(handled, status=HandledStatus.FINISHED, result=result, handledAt=now)
+
+    # --- Question or Fault (workflow 20) ---------------------------------------------------------
+
+    def _choose(self, handled: HandledMessage) -> HandledResult | None:
+        """None: the choice counts, and its text goes on with E2."""
+        key = f"tg-{handled.targetNumber}"
+        counts = self._texts.choose(key, handled.action or "", handled.messageKey, handled.receivedAt)
+        return None if counts else HandledResult.REFUSED
+
+    # --- Texts (workflows 19 to 22) --------------------------------------------------------------
+
+    def is_busy(self, key: str) -> bool:
+        return self._texts.is_busy(key) or self._questions.is_busy(key)
+
+    def _advance_with_next(self, key: str) -> bool:
+        """E2 of a text. Those that have waited for it behind the same place go on right away, one after the
+        other (BR12.10). None is begun after 25 seconds, because the flow waits 60."""
+        end = self._seconds() + GO_ON_TIME
+        if not self.advance_text(key):
+            return False
+        text = self._texts.get(key)
+        after = self._texts.next_after(text) if text else None
+        while text and after and self._seconds() < end:
+            went_on: list[bool] = []
+            attempt("finish text", None, lambda key=after, w=went_on: w.append(self.advance_text(key)))
+            following = self._texts.next_after(text)
+            if went_on != [True] or following == after:
+                break  # the timer goes on with it
+            after = following
+        return True
+
+    def advance_text(self, key: str, ask: bool = True) -> bool:
+        """Takes a text as far as it can go. False if it is being worked on right now, if it waits for
+        an earlier text, or if only an AI model can go on and `ask` is False."""
+        try:
+            went_on = self._advance_text(key, ask)
+        except Exception:
+            self._texts.note_failure(key)
+            raise
+        if went_on:
+            self._texts.forget_failures(key)
+        return went_on
+
+    def _advance_text(self, key: str, ask: bool) -> bool:
+        while True:
+            with self._store.one_change():
+                text = self._texts.get(key)
+                if text is None:
+                    return True
+                if self.is_busy(key):
+                    return False
+                if text.status == TextStatus.DONE:
+                    break
+                if text.status == TextStatus.ASKED:
+                    self._texts.ask_kind(text)
+                    self._finish_key(key)
+                    return True
+                if text.status == TextStatus.DECIDED and text.route != TextRoute.QUESTION:
+                    self._texts.carry_out(text)
+                    continue
+                if text.status == TextStatus.NEW and self._texts.waits_for_earlier(text):
+                    return False
+            if text.status == TextStatus.NEW:
+                if not ask and text.sortAttempts < MAX_ATTEMPTS:
+                    return False
+                went_on = self._texts.sort(key)
+            else:
+                went_on = self._questions.answer(key, ask)
+            if not went_on:
+                return False
+        return self._advance_result(text, ask)
+
+    def _advance_result(self, text: IncomingText, ask: bool) -> bool:
+        """The report that a finished text belongs to gets its case; then the keys of its messages are finished."""
+        key = text.messageKey
+        report_id = text.awaitedReportId if self._texts.has_answered(text) else report_key(key)
+        if not self.advance(report_id or "", ask):
+            return False
+        with self._store.one_change():
+            self._finish_key(key)
+            self._finish_key(text.pressKey)
+        return True
+
+    def _finish_key(self, key: str | None) -> None:
+        handled = self._store.get(HandledMessage, messageKey=key) if key else None
+        if handled and handled.status == HandledStatus.OPEN:
+            self._finish(handled, HandledResult.DONE)
 
     # --- Signing in (workflow 12) ----------------------------------------------------------------
 
@@ -610,23 +720,17 @@ class ConversationRouter:
     # --- Reports ---------------------------------------------------------------------------------
 
     def advance(self, report_id: str, ask: bool = True) -> bool:
-        """Takes a report as far as it can go. False if it, or its case, is being worked on right now,
-        or if the payer can only be found by asking and `ask` is False."""
-        while True:
-            with self._store.one_change():
-                if self._cases.reports.is_busy(report_id):
-                    return False
-                report = self._store.get(Report, reportId=report_id)
-                if report is None:
-                    return True
-                step = next_step(report)
-                if step is NextStep.WAIT_FOR_PLACE:
-                    self.ask_place(report)
-                    return True
-                if step in (NextStep.OPEN_CASE, NextStep.NOTHING):
-                    break
-            if not self._cases.reports.read(report_id):
-                return False
+        """Takes a report as far as it can go. False if its case is being worked on right now, or if the
+        payer can only be found by asking and `ask` is False."""
+        with self._store.one_change():
+            report = self._store.get(Report, reportId=report_id)
+            if report is None:
+                return True
+            if next_step(report) in (NextStep.READ, NextStep.JUDGE):
+                report = self._cases.reports.end_unread(report)
+            if next_step(report) is NextStep.WAIT_FOR_PLACE:
+                self.ask_place(report)
+                return True
         if not self._cases.progress.place_report(report_id, ask):
             return False
         with self._store.one_change():
@@ -673,7 +777,17 @@ class ConversationRouter:
         saved is lost to the service; the flow has already sent it to the committee head (BR11.6)."""
         prepared, key = self._parts.outbox.is_prepared, handled.messageKey
         result = HandledResult.NOT_SAVED
-        if handled.meaning in FROM_REPORTS:
+        if handled.meaning == Meaning.TEXT:
+            text = self._texts.get(key)
+            if text and text.status != TextStatus.DONE:
+                return  # still being worked on
+            result = HandledResult.DONE if text else HandledResult.NOT_SAVED
+        elif handled.meaning == Meaning.CHOICE:  # the press of a resident, completed as such (BR12.6)
+            text = self._texts.get(f"tg-{handled.targetNumber}")
+            if self._choose(handled) is None and text and text.status != TextStatus.DONE:
+                return
+            result = HandledResult.DONE if text and text.pressKey == key else HandledResult.REFUSED
+        elif handled.meaning in FROM_REPORTS:
             report = self._store.get(Report, reportId=handled.reportId)
             if report and key in (report.messageKey, report.answerMessageKey):
                 if next_step(report) in (NextStep.READ, NextStep.JUDGE):
@@ -723,6 +837,9 @@ def attempt(step: str, case_id: int | None, work: Callable[[], object]) -> bool:
 
 
 def _read_button(value: str) -> Press | None:
+    choice = CHOICE_BUTTON.fullmatch(value)
+    if choice:
+        return Press(ButtonAction(choice[1]), None, text=choice[2])
     opening = OPEN_BUTTON.fullmatch(value)
     if opening:
         return Press(ButtonAction.OPEN, None, emergency=opening[1])
@@ -730,7 +847,7 @@ def _read_button(value: str) -> Press | None:
     if not match or match[1] not in list(ButtonAction):
         return None
     action, choice = ButtonAction(match[1]), match[4]
-    if action is ButtonAction.OPEN or (match[3] is None) != (action is ButtonAction.CLOSE):
+    if action in (ButtonAction.OPEN, *CHOICES_OF_A_TEXT) or (match[3] is None) != (action is ButtonAction.CLOSE):
         return None
     if (choice not in CHOICES[action]) if action in CHOICES else choice is not None:
         return None
@@ -738,6 +855,14 @@ def _read_button(value: str) -> Press | None:
 
 
 def _button_message(message: Message, press: Press) -> HandledMessage:
+    if press.text:
+        return HandledMessage(
+            messageKey=message.key,
+            meaning=Meaning.CHOICE,
+            action=press.action,
+            targetNumber=int(press.text.removeprefix("tg-")),
+            receivedAt=message.received_at,
+        )
     if press.emergency:
         return HandledMessage(messageKey=message.key, meaning=Meaning.OPEN_EMERGENCY, receivedAt=message.received_at)
     return HandledMessage(

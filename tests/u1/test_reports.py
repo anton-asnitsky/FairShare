@@ -6,7 +6,7 @@ from datetime import timedelta
 import pytest
 
 from fairshare.conversation_router import Message, Result
-from fairshare.model import Clause, HandledMessage, Report, Rule
+from fairshare.model import Clause, HandledMessage, IncomingText, Report, Rule
 from tests.u1.helpers import HEAD, START, STRANGER, account
 from tests.u1.world import World, reading
 
@@ -23,7 +23,8 @@ def world():
 
 def test_br11_2_the_text_is_saved_before_it_is_read(world):
     assert world.submit(ME, "The roof is leaking", key="tg-1") is Result.MORE_WORK
-    assert world.reports()[0].readingResult == "pending"
+    saved = world.store.get(IncomingText, messageKey="tg-1")  # since BR12.2 the text comes before the report
+    assert (saved.text, saved.status) == ("The roof is leaking", "new")
     assert world.reader.asked == []
     assert world.service.router.carry_on("tg-1")
     assert world.reader.asked == [("The roof is leaking", 4)]
@@ -105,7 +106,8 @@ def test_br11_3_the_model_is_asked_without_holding_back_others(world):
     world.reader.read = read
     world.submit(ME, "The roof is leaking", key="tg-1")
     assert world.service.router.carry_on("tg-1")
-    assert len(world.reports()) == 2
+    assert len(world.all(IncomingText)) == 2  # the other one is saved, and read by its own call (BR12.2)
+    assert len(world.reports()) == 1
 
 
 # --- "Where is it?" (workflow 5) -----------------------------------------------------------------
@@ -292,7 +294,7 @@ def test_br11_2_a_repeated_report_is_worked_on_once(world):
 def test_r16_an_answer_that_was_not_saved_is_reported_as_not_saved(world, monkeypatch):
     world.write(ME, "There's a leak")
     with monkeypatch.context() as patch:
-        patch.setattr(world.service.router._cases.reports, "save_answer", lambda *_: 1 / 0)
+        patch.setattr(world.service.router._texts, "save", lambda *_: 1 / 0)
         with pytest.raises(ZeroDivisionError):
             world.submit(ME, "on the roof", key="tg-answer")
     world.clock.move(minutes=2)

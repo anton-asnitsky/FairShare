@@ -11,7 +11,8 @@ const KINDS = {
   'Telegram bot token': /(?<![\w-])\d{8,10}:[A-Za-z0-9_-]{35}(?![\w-])/,
   'Google key': /(?<![\w-])(?:AIza[\w-]{35}|AQ\.[\w-]{30,})/,
   'Google sign-in value': /(?<![\w-])(?:GOCSPX-[\w-]{20,}|ya29\.[\w-]{20,}|1\/\/0[\w-]{30,}|\d{6,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com)/,
-  'Other access key': /(?<![\w-])(?:sk-[\w-]{32,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|xox[abpr]-[\w-]{20,}|AKIA[0-9A-Z]{16})(?![\w-])/,
+  'OpenAI key': /(?<![\w-])sk-(?!ant-)[\w-]{32,}/,
+  'Other access key': /(?<![\w-])(?:sk-ant-[\w-]{28,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|xox[abpr]-[\w-]{20,}|AKIA[0-9A-Z]{16})(?![\w-])/,
   'Private key': /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/,
   'Signed token': /(?<![\w-])eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}/,
 };
@@ -20,7 +21,7 @@ const OWN_KINDS = {
   'Email address': /[\w.+-]+@(?!(?:[\w-]+\.)*example(?:\.(?:com|org|net))?(?![\w.-]))[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/i,
   'Local user path': /(?:[A-Z]:[\\/]+Users[\\/]+|\/home\/|\/Users\/)(?!runner|me\/messages)[\w.-]+/i,
 };
-const OWN = /^(?:fairshare|flows|scripts|tests|docs|\.github|[^/]+$)/;
+const OWN = /^(?:fairshare|experiment|flows|scripts|tests|docs|\.github|[^/]+$)/;
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 2 ** 30 });
 

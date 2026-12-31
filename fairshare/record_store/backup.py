@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from fairshare.model import ENTITIES, SCHEMA_VERSION, Charge
+from fairshare.model import ENTITIES, MAY_BE_MISSING, SCHEMA_VERSION, Charge
 from fairshare.record_store import RecordStore, StoreError, open_record_store
 from fairshare.record_store.base import from_row, to_row
 from fairshare.settings import SettingMissing, load_store_settings
@@ -59,8 +59,11 @@ def restore(store: RecordStore, path: Path) -> dict[str, Any]:
                 "This backup was made by another version of FairShare and cannot be restored here. "
                 "A backup of piece 1 fits only piece 1 (see docs/running-fairshare.md)."
             )
-        rows = {entity: content["tables"][entity.__name__] for entity in ENTITIES}
-        expected = content["summary"]
+        # Only the tables of the full version may be missing; they start empty (BR16.3).
+        tables = {entity.__name__: [] for entity in MAY_BE_MISSING} | content["tables"]
+        counts = {entity.__name__: 0 for entity in MAY_BE_MISSING} | content["summary"]["records"]
+        rows = {entity: tables[entity.__name__] for entity in ENTITIES}
+        expected = {**content["summary"], "records": counts}
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise BackupProblem("This file is not a complete backup.") from error
     records = [from_row(entity, row) for entity in ENTITIES for row in rows[entity]]

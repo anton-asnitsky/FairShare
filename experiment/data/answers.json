@@ -1,0 +1,24 @@
+{
+  "answers": [
+    { "reportNumber": 1, "payer": "shared", "clauseId": "bylaws:2:3.1", "decidedOn": "2026-12-30" },
+    { "reportNumber": 2, "payer": "covered", "clauseId": "lift-contract:1:4.1", "decidedOn": "2026-12-30" },
+    { "reportNumber": 3, "payer": "shared", "clauseId": "bylaws:2:5.2", "decidedOn": "2026-12-30" },
+    { "reportNumber": 4, "payer": "privateOwner", "clauseId": "bylaws:2:6.1", "decidedOn": "2026-12-30" },
+    { "reportNumber": 5, "payer": "privateOwner", "clauseId": "bylaws:2:6.2", "decidedOn": "2026-12-30" },
+    { "reportNumber": 6, "payer": "shared", "clauseId": "bylaws:2:4.1", "decidedOn": "2026-12-30" },
+    { "reportNumber": 7, "payer": "shared", "clauseId": "bylaws:2:4.2", "decidedOn": "2026-12-30" },
+    { "reportNumber": 8, "payer": "shared", "clauseId": "bylaws:2:7.1", "decidedOn": "2026-12-30" },
+    { "reportNumber": 9, "payer": "shared", "clauseId": "bylaws:2:7.1", "decidedOn": "2026-12-30" },
+    { "reportNumber": 10, "payer": "shared", "clauseId": "bylaws:2:7.2", "decidedOn": "2026-12-30" },
+    { "reportNumber": 11, "payer": "shared", "clauseId": "bylaws:2:7.3", "decidedOn": "2026-12-30" },
+    { "reportNumber": 12, "payer": "shared", "clauseId": "minutes-1:1:2", "decidedOn": "2026-12-30" },
+    { "reportNumber": 13, "payer": "shared", "clauseId": "house:1:1", "decidedOn": "2026-12-30" },
+    { "reportNumber": 14, "payer": "shared", "clauseId": "house:1:2", "decidedOn": "2026-12-30" },
+    { "reportNumber": 15, "payer": "privateOwner", "clauseId": "house:1:3", "decidedOn": "2026-12-30" },
+    { "reportNumber": 16, "payer": "privateOwner", "clauseId": "house:1:4", "decidedOn": "2026-12-30" },
+    { "reportNumber": 17, "payer": "covered", "clauseId": "house:1:5", "decidedOn": "2026-12-30" },
+    { "reportNumber": 18, "payer": "unclear", "clauseId": null, "decidedOn": "2026-12-30" },
+    { "reportNumber": 19, "payer": "unclear", "clauseId": null, "decidedOn": "2026-12-30" },
+    { "reportNumber": 20, "payer": "unclear", "clauseId": null, "decidedOn": "2026-12-30" }
+  ]
+}

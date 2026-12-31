@@ -1,12 +1,13 @@
-# FairShare on this PC: the service and its own NocoDB.
-# A second copy: other project name, other ports, other env file (docs/running-fairshare.md).
-name: fairshare
+# FairShare on this PC: the service and its own NocoDB. This folder starts only the test copy.
+# The names and the ports differ from those of the demo, so that a build or a start here never
+# replaces anything of it (BR16.1, docs/running-fairshare.md).
+name: fairshare-full-test
 
 x-service: &service
   build:
     context: .
     target: service
-  image: fairshare-service:local
+  image: fairshare-full:local
   environment: &environment
     FAIRSHARE_SECRET: ${FAIRSHARE_SECRET:?is missing, run scripts/setup.ps1}
     COMMITTEE_HEAD_TELEGRAM_ID: ${COMMITTEE_HEAD_TELEGRAM_ID:-}
@@ -15,15 +16,15 @@ x-service: &service
     FAIRSHARE_NOCODB_PASSWORD: ${FAIRSHARE_NOCODB_PASSWORD:?is missing, run scripts/setup.ps1}
     FAIRSHARE_BASE: ${FAIRSHARE_BASE:-FairShare}
     FAIRSHARE_DATA_DIR: /data
-    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-    FAIRSHARE_GEMINI_MODEL: ${FAIRSHARE_GEMINI_MODEL:-gemini-3.5-flash-lite}
-    FAIRSHARE_GEMINI_LARGER_MODEL: ${FAIRSHARE_GEMINI_LARGER_MODEL:-gemini-3.5-flash-lite}
     # Not refused here when it is missing: a running copy of piece 1 must still be able to stop.
     # The service itself does not start without it.
     FAIRSHARE_FINGERPRINT_KEY: ${FAIRSHARE_FINGERPRINT_KEY:-}
     # No default: with a bot that was used before, a forgotten number would let old buttons reach new cases.
     FAIRSHARE_FIRST_CASE_NUMBER: ${FAIRSHARE_FIRST_CASE_NUMBER:-}
     FAIRSHARE_ADDRESSES_FILE: ${FAIRSHARE_ADDRESSES_FILE:-/private/addresses.json}
+    # Ollama on this PC turns clauses and questions into numbers for the search. FairShare also starts without it.
+    FAIRSHARE_OLLAMA_URL: ${FAIRSHARE_OLLAMA_URL:-http://host.docker.internal:11434}
+    FAIRSHARE_SEARCH_MODEL: ${FAIRSHARE_SEARCH_MODEL:-embeddinggemma}
     GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
     GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
     FAIRSHARE_GOOGLE_SIGNIN_FILE: ${FAIRSHARE_GOOGLE_SIGNIN_FILE:-/data/google-signin.json}
@@ -36,7 +37,7 @@ services:
     image: nocodb/nocodb:2026.12.0
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${FAIRSHARE_NOCODB_PORT:-18090}:8080"
+      - "127.0.0.1:${FAIRSHARE_NOCODB_PORT:-18091}:8080"
     environment:
       NC_ADMIN_EMAIL: ${FAIRSHARE_NOCODB_EMAIL:-admin@fairshare.example}
       NC_ADMIN_PASSWORD: ${FAIRSHARE_NOCODB_PASSWORD:?is missing, run scripts/setup.ps1}
@@ -54,8 +55,18 @@ services:
   service:
     <<: *service
     restart: unless-stopped
+    environment:
+      <<: *environment
+      # Only here, so that the tool below never gets a key (BR15.10). The service needs the key of its
+      # provider, names it when it is missing, and never changes to the other provider (BR13.19).
+      FAIRSHARE_AI_PROVIDER: ${FAIRSHARE_AI_PROVIDER:-openai}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      FAIRSHARE_OPENAI_MODEL: ${FAIRSHARE_OPENAI_MODEL:-gpt-6-luna}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      FAIRSHARE_GEMINI_MODEL: ${FAIRSHARE_GEMINI_MODEL:-gemini-3.5-flash-lite}
+      FAIRSHARE_GEMINI_LARGER_MODEL: ${FAIRSHARE_GEMINI_LARGER_MODEL:-gemini-3.5-flash-lite}
     ports:
-      - "127.0.0.1:${FAIRSHARE_PORT:-8040}:8000"
+      - "127.0.0.1:${FAIRSHARE_PORT:-8041}:8000"
     volumes:
       - private_data:/data
     healthcheck:

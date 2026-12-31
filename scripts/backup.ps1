@@ -1,5 +1,5 @@
 # Saves both stores in one file in backups\. It holds account numbers: it stays on this PC.
-param([ValidateSet('demo', 'test')][string]$Copy = 'demo')
+param([ValidateSet('demo', 'test')][string]$Copy = 'test')
 . (Join-Path $PSScriptRoot 'common.ps1')
 $settings = Get-CopySettings $Copy
 Assert-Setup $settings

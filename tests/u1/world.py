@@ -25,7 +25,7 @@ from tests.u1.helpers import HEAD, MovedClock, loaded_store
 
 
 def reading(place="unknown", fault="unknown", apartment=None, urgency="normal", is_fault=True):
-    return Reading(is_fault, place, apartment, fault, urgency)
+    return Reading("yes" if is_fault else "no", "no", place, apartment, fault, urgency)
 
 
 # What the model answers to each text.
@@ -192,6 +192,7 @@ class World:
         volatile = {
             "openedAt", "closedAt", "receivedAt", "answerReceivedAt", "handledAt", "occurredAt", "askedAt",
             "expiresAt", "nextAttemptAt", "createdAt", "deliveredAt", "readAttempts", "answerAttempts", "attempts",
+            "sortAttempts",
         }  # fmt: skip
         found = defaultdict(list)
         for entity in ENTITIES:

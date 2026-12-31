@@ -10,15 +10,21 @@ import pytest
 
 from fairshare import ai_assistant
 from fairshare.ai_assistant import AiAssistant, Reading
+from fairshare.ai_provider import open_model
+from fairshare.settings import AiSettings
 
 ROOF = {
-    "isFault": True,
+    "reportsFault": "yes",
+    "asksQuestion": "no",
+    "questionKind": "none",
     "place": "roof",
     "placeWords": "The roof",
     "apartment": None,
     "ownApartment": False,
     "fault": "leak",
     "urgency": "urgent",
+    "liftRepair": "none",
+    "priceWords": None,
 }
 INSIDE = {**ROOF, "place": "insideApartment"}
 SIX, NOWHERE = ("insideApartment", 6), ("unknown", None)
@@ -32,6 +38,12 @@ def reply(answer, **extra):
     return httpx.Response(200, json={"candidates": [candidate]})
 
 
+def gemini(answer, seconds=time.monotonic, model="some-model"):
+    """The real connection to Gemini, with a function in place of the network."""
+    ai = AiSettings("gemini", "invented-key", model, model)
+    return open_model(ai, model, transport=httpx.MockTransport(answer), seconds=seconds)
+
+
 class Model:
     """Gives the prepared replies one after the other, and keeps what it was asked."""
 
@@ -39,9 +51,7 @@ class Model:
         self.replies = list(replies)
         self.asked = []
         self.seconds = 0.0
-        self.assistant = AiAssistant(
-            "invented-key", "some-model", httpx.MockTransport(self.answer), seconds=lambda: self.seconds
-        )
+        self.assistant = AiAssistant(gemini(self.answer, lambda: self.seconds))
 
     def answer(self, request):
         self.asked.append(request)
@@ -58,7 +68,7 @@ class Model:
 
 
 def test_br4_1_a_report_is_read_into_listed_values():
-    assert Model(reply(ROOF)).read() == Reading(True, "roof", None, "leak", "urgent")
+    assert Model(reply(ROOF)).read() == Reading("yes", "no", "roof", None, "leak", "urgent")
 
 
 @pytest.mark.parametrize(
@@ -74,8 +84,9 @@ def test_br4_1_a_report_is_read_into_listed_values():
     ],
 )
 def test_br4_1_br4_2_a_value_outside_the_lists_becomes_unknown(changes, expected):
-    values = {"is_fault": True, "place": "roof", "place_apartment": None, "fault": "leak", "urgency": "urgent"}
-    assert Model(reply({**ROOF, **changes})).read() == Reading(**{**values, **expected})
+    values = {"place": "roof", "place_apartment": None, "fault": "leak", "urgency": "urgent"}
+    expected = Reading(reports_fault="yes", asks_question="no", **{**values, **expected})
+    assert Model(reply({**ROOF, **changes})).read() == expected
 
 
 @pytest.mark.parametrize(
@@ -137,7 +148,7 @@ def test_br11_12_nfr3_the_model_gets_only_the_text_and_the_lists():
         httpx.ConnectError("no connection"),
         reply("not JSON"),
         reply([]),
-        reply({**ROOF, "isFault": "yes"}),
+        reply({**ROOF, "reportsFault": True}),
         httpx.Response(200, json={"promptFeedback": {"blockReason": "OTHER"}}),
         httpx.Response(200, json={"candidates": [{"finishReason": "SAFETY"}]}),
     ],
@@ -171,7 +182,7 @@ def test_br4_7_a_model_that_never_answers_is_left_after_the_time_limit(monkeypat
         time.sleep(1)
         return reply(ROOF)
 
-    assistant = AiAssistant("k", "m", httpx.MockTransport(sleep))
+    assistant = AiAssistant(gemini(sleep))
     start = time.monotonic()
     assert assistant.read("text", None) is None
     assert time.monotonic() - start < 0.8
@@ -187,15 +198,16 @@ def test_br4_7_a_waiting_call_that_was_given_up_is_never_sent(monkeypatch):
         released.wait(5)
         return reply(ROOF)
 
-    assistant = AiAssistant("k", "m", httpx.MockTransport(answer))
-    threads = assistant._threads._max_workers
+    model = gemini(answer)
+    assistant = AiAssistant(model)
+    threads = model._threads._max_workers
     with ThreadPoolExecutor(threads) as pool:
         for first in [pool.submit(assistant.read, "text", None) for _ in range(threads)]:
             assert first.result() is None
     busy = len(sent)
     assert assistant.read("one too many", None) is None
     released.set()
-    assistant._threads.shutdown(wait=True)
+    model._threads.shutdown(wait=True)
     assert len(sent) == busy == threads
 
 
@@ -206,7 +218,7 @@ def test_nfr12_sixteen_reports_are_read_at_the_same_time():
         together.wait(5)
         return reply(ROOF)
 
-    assistant = AiAssistant("k", "m", httpx.MockTransport(answer))
+    assistant = AiAssistant(gemini(answer))
     with ThreadPoolExecutor(16) as pool:
         results = list(pool.map(lambda _: assistant.read("text", None), range(16)))
     assert None not in results

@@ -1,0 +1,24 @@
+{
+  "reports": [
+    { "reportNumber": 1, "text": "Water drips through the roof", "place": "roof", "fault": "leak", "group": "rule" },
+    { "reportNumber": 2, "text": "The lift door closes very slowly", "place": "lift", "fault": "routineLiftFault", "group": "rule" },
+    { "reportNumber": 3, "text": "The lift motor burned out and must be replaced", "place": "lift", "fault": "liftRepairOutsideContract", "group": "rule" },
+    { "reportNumber": 4, "text": "A pipe burst in my bathroom", "place": "insideApartment", "fault": "burstPipe", "group": "rule" },
+    { "reportNumber": 5, "text": "My kitchen drain is blocked", "place": "insideApartment", "fault": "blockedDrain", "group": "rule" },
+    { "reportNumber": 6, "text": "The main water pipe of the building burst", "place": "mainPipes", "fault": "burstPipe", "group": "rule" },
+    { "reportNumber": 7, "text": "The main drain is blocked", "place": "mainPipes", "fault": "blockedDrain", "group": "rule" },
+    { "reportNumber": 8, "text": "The stairwell light is out", "place": "stairwell", "fault": "brokenLight", "group": "rule" },
+    { "reportNumber": 9, "text": "The lobby lamp does not work", "place": "lobby", "fault": "brokenLight", "group": "rule" },
+    { "reportNumber": 10, "text": "It is dark in the car park, the lamp is broken", "place": "parking", "fault": "brokenLight", "group": "rule" },
+    { "reportNumber": 11, "text": "The entrance door does not close", "place": "lobby", "fault": "brokenDoorOrGate", "group": "rule" },
+    { "reportNumber": 12, "text": "There is a crack in the outside wall", "place": "outsideWalls", "fault": "wallCrack", "group": "rule" },
+    { "reportNumber": 13, "text": "The garden lamp is broken", "place": "garden", "fault": "brokenLight", "group": "clause" },
+    { "reportNumber": 14, "text": "A long crack appeared in the stairwell wall", "place": "stairwell", "fault": "wallCrack", "group": "clause" },
+    { "reportNumber": 15, "text": "My front door does not lock", "place": "insideApartment", "fault": "brokenDoorOrGate", "group": "clause" },
+    { "reportNumber": 16, "text": "There are cockroaches in my kitchen", "place": "insideApartment", "fault": "pests", "group": "clause" },
+    { "reportNumber": 17, "text": "The garden drain is blocked", "place": "garden", "fault": "blockedDrain", "group": "clause" },
+    { "reportNumber": 18, "text": "A garden pipe burst", "place": "garden", "fault": "burstPipe", "group": "none" },
+    { "reportNumber": 19, "text": "There are ants in the lobby", "place": "lobby", "fault": "pests", "group": "none" },
+    { "reportNumber": 20, "text": "There is loud noise in the stairwell every night", "place": "stairwell", "fault": "noise", "group": "none" }
+  ]
+}

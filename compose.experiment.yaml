@@ -1,0 +1,25 @@
+# The experiment: how well does the AI find who pays? (docs/running-fairshare.md)
+#   docker compose -f compose.experiment.yaml run --rm --build experiment check
+# Only this program and the service of the bot (compose.yaml) get the OpenAI key (BR15.10).
+# It has no network of the building: no NocoDB, no private store, no Telegram and no n8n (BR15.11).
+name: fairshare-experiment
+
+services:
+  experiment:
+    build:
+      context: .
+      target: experiment
+    image: fairshare-experiment:local
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      FAIRSHARE_OPENAI_MODEL: ${FAIRSHARE_OPENAI_MODEL:-gpt-6-luna}
+      # Dollars for a million tokens. No default: a guessed price would make the $2 limit worthless.
+      FAIRSHARE_OPENAI_INPUT_PRICE: ${FAIRSHARE_OPENAI_INPUT_PRICE:-}
+      FAIRSHARE_OPENAI_OUTPUT_PRICE: ${FAIRSHARE_OPENAI_OUTPUT_PRICE:-}
+      FAIRSHARE_LOCAL_MODEL: ${FAIRSHARE_LOCAL_MODEL:-gemma4:e4b}
+      FAIRSHARE_OLLAMA_URL: ${FAIRSHARE_OLLAMA_URL:-http://host.docker.internal:11434}
+      FAIRSHARE_SEARCH_MODEL: ${FAIRSHARE_SEARCH_MODEL:-embeddinggemma}
+    volumes:
+      # The right answers are only read; the results are saved after every call.
+      - ./experiment/data:/app/experiment/data:ro
+      - ./experiment/results:/app/experiment/results

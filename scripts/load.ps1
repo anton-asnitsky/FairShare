@@ -1,5 +1,5 @@
 # Loads the invented building, and the links and addresses from the private files. Loading again changes nothing.
-param([ValidateSet('demo', 'test')][string]$Copy = 'demo')
+param([ValidateSet('demo', 'test')][string]$Copy = 'test')
 . (Join-Path $PSScriptRoot 'common.ps1')
 $settings = Get-CopySettings $Copy
 Assert-Setup $settings

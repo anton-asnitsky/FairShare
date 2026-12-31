@@ -124,18 +124,20 @@ def test_wrong_fields_are_refused_without_showing_values(world, capture_logs, ch
 # --- Failures ------------------------------------------------------------------------------------
 
 
-def break_tables(world, monkeypatch):
+def break_tables(world, monkeypatch, private_too=False):
     def unavailable(*_):
         raise StoreUnavailable("The tables do not answer.")
 
-    for name in ("_rows", "_insert", "_update", "check"):
-        monkeypatch.setattr(world.store.tables, name, unavailable)
+    for store in (world.store.tables, world.store.private)[: 1 + private_too]:
+        for name in ("_rows", "_insert", "_update", "check"):
+            monkeypatch.setattr(store, name, unavailable)
 
 
 def test_br11_6_without_tables_the_answer_is_not_saved(world, monkeypatch):
     flow = client(world)
     with monkeypatch.context() as patch:
-        break_tables(world, patch)
+        # Since BR12.2 a text needs the private store only, so without both of them it is not saved.
+        break_tables(world, patch, private_too=True)
         assert flow.post("/submit", json=a_text()).json() == {"result": "not_saved"}
         assert flow.post("/sender", json={"account": ME}).status_code == 503
         assert flow.get("/health").json()["tables"] == "failed"

@@ -14,7 +14,7 @@ from fairshare.case_manager.joining import Joining
 from fairshare.case_manager.payers import Finding, PayerFinder, Question, unclear_from_the_start
 from fairshare.case_manager.proposals import Proposals
 from fairshare.case_manager.recovery import Recovery
-from fairshare.model import Case, Draft, Report
+from fairshare.model import Case, Draft, ReadingResult, Report
 
 PATIENCE = timedelta(minutes=10)  # after this the model is not asked any more
 
@@ -51,7 +51,9 @@ class Progress:
                 if report is None:
                     return True
                 opened = report.caseId or self._opened_by(report)
-                match = None if opened else self._joining.match(report.place, report.placeApartment, report.fault)
+                # A text that is no fault gets a case of its own, which the committee head can correct (BR12.8).
+                alone = opened or report.readingResult == ReadingResult.NOT_A_FAULT
+                match = None if alone else self._joining.match(report.place, report.placeApartment, report.fault)
                 if match is None:
                     case_id, unfinished = opened or self._open(report), None
                 else:

@@ -30,13 +30,14 @@ URL = "http://127.0.0.1:8000"
 # Starts the real service, with recorded answers instead of the network of the model.
 START = """
 import json, sys, httpx
-from fairshare import ai_assistant, api
-answer = {"isFault": True, "place": "roof", "placeWords": "The roof", "fault": "leak", "urgency": "normal"}
+from fairshare import api
+answer = {"reportsFault": "yes", "asksQuestion": "no", "place": "roof", "placeWords": "The roof", "fault": "leak"}
 def reply(request):
     parts = [{"text": json.dumps(answer)}]
     return httpx.Response(200, json={"candidates": [{"content": {"parts": parts}}]})
-real = ai_assistant.AiAssistant
-api.AiAssistant = lambda key, model: real(key, model, httpx.MockTransport(reply))
+real, local = api.open_model, api.LocalModel
+api.open_model = lambda ai, name, listener: real(ai, name, listener, httpx.MockTransport(reply))
+api.LocalModel = lambda url, model: local(url, model, httpx.MockTransport(lambda _: httpx.Response(503)))
 sys.exit(api.main())
 """
 
@@ -98,6 +99,7 @@ def new_environment(nocodb, folder):
         "FAIRSHARE_NOCODB_PASSWORD": nocodb.login["password"],
         "FAIRSHARE_BASE": nocodb.new_base(),
         "FAIRSHARE_DATA_DIR": str(folder / "data"),
+        "FAIRSHARE_AI_PROVIDER": "gemini",
         "GEMINI_API_KEY": KEY,
         "FAIRSHARE_GEMINI_MODEL": "some-model",
         "FAIRSHARE_GEMINI_LARGER_MODEL": "larger-model",

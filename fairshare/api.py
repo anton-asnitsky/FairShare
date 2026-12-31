@@ -18,10 +18,14 @@ from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from fairshare.ai_alert import AiAlert
 from fairshare.ai_assistant import AiAssistant
+from fairshare.ai_provider import open_model
 from fairshare.building_records import BuildingRecords
 from fairshare.clock import SystemClock
 from fairshare.conversation_router import Message, Result
+from fairshare.document_search import DocumentSearch
+from fairshare.local_model import LocalModel
 from fairshare.logs import log_event, log_failure, start_logging
 from fairshare.mailer import open_mailer
 from fairshare.model import ButtonAction
@@ -243,18 +247,25 @@ def main() -> int:
         if not settings.committee_head:
             log_failure("start", "COMMITTEE_HEAD_TELEGRAM_ID is empty: nobody can act on a case")
         with patiently_opened(settings.stores) as store:
-            reader = AiAssistant(settings.gemini_key, settings.gemini_model)
+            clock, ai = SystemClock(), settings.ai
+            alert = AiAlert(store, clock, settings.committee_head or None, ai.provider)
+            assistant = AiAssistant(open_model(ai, ai.model, alert))
+            numbers = LocalModel(settings.search.ollama_url, settings.search.model)
+            search = DocumentSearch(BuildingRecords(store), numbers)
             service = build_service(
                 store,
-                SystemClock(),
+                clock,
                 settings.committee_head,
-                reader,
+                assistant,
                 first_case_number=settings.first_case_number,
-                suggester=AiSuggester(settings.gemini_key, settings.larger_model, BuildingRecords(store)),
+                suggester=AiSuggester(open_model(ai, ai.larger_model, alert), search),
                 fingerprint_key=settings.fingerprint_key,
                 mailer=open_mailer(settings.google),
+                search=search,
+                picker=assistant,
             )
             service.open_work.at_start()
+            search.refresh_in_background()  # calls are accepted before the index is ready (BR14.3)
             log_event("start", "ready")
             app = create_app(service, settings.secret)
             # Every address inside the container; compose.yaml opens it on this PC only.

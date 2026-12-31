@@ -3,16 +3,19 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from fairshare.ai_assistant import Reader
+from fairshare.ai_assistant import Picker, Reader
 from fairshare.building_records import BuildingRecords
 from fairshare.case_manager import CaseManager, Parts
 from fairshare.case_manager.payers import Suggester
 from fairshare.clock import Clock
 from fairshare.conversation_router import ConversationRouter
+from fairshare.document_search import DocumentSearch
 from fairshare.identity import Fingerprints, Identity, SignIn, in_a_thread, new_code
+from fairshare.incoming_texts import IncomingTexts
 from fairshare.mailer import Mailer, NoMailer
 from fairshare.open_work import OpenWork
 from fairshare.outbox import Outbox
+from fairshare.question_desk import QuestionDesk
 from fairshare.record_store import RecordStore
 from fairshare.waiting import Waiting
 
@@ -37,6 +40,8 @@ def build_service(
     mailer: Mailer | None = None,
     make_code: Callable[[], str] = new_code,
     in_background: Callable[[Callable[[], None]], None] = in_a_thread,
+    search: DocumentSearch | None = None,  # without one, or without a picker, document questions are refused
+    picker: Picker | None = None,
 ) -> Service:
     identity = Identity(store, committee_head)
     outbox = Outbox(store, clock, identity.committee_head_chat)
@@ -53,5 +58,7 @@ def build_service(
     )
     cases = CaseManager(parts)
     sign_in = SignIn(store, clock, Fingerprints(fingerprint_key), mailer or NoMailer(), make_code, in_background)
-    router = ConversationRouter(parts, cases, sign_in)
-    return Service(store, router, OpenWork(parts, cases, router), outbox, identity)
+    incoming, questions = IncomingTexts(parts, cases), QuestionDesk(parts, cases, search, picker)
+    router = ConversationRouter(parts, cases, sign_in, incoming, questions)
+    open_work = OpenWork(parts, cases, router, incoming, search.refresh_in_background if search else None)
+    return Service(store, router, open_work, outbox, identity)

@@ -12,6 +12,7 @@ COMPLETE = {
     "FAIRSHARE_NOCODB_PASSWORD": "invented-password",
     "FAIRSHARE_BASE": "Copy A",
     "FAIRSHARE_DATA_DIR": "/data",
+    "FAIRSHARE_AI_PROVIDER": "gemini",
     "GEMINI_API_KEY": "invented-key",
     "FAIRSHARE_GEMINI_MODEL": "some-model",
     "FAIRSHARE_GEMINI_LARGER_MODEL": "larger-model",
@@ -23,6 +24,7 @@ COMPLETE = {
 }
 OPTIONAL = {
     "COMMITTEE_HEAD_TELEGRAM_ID",
+    "FAIRSHARE_AI_PROVIDER",
     "GMAIL_CLIENT_ID",
     "GMAIL_CLIENT_SECRET",
     "FAIRSHARE_GOOGLE_SIGNIN_FILE",

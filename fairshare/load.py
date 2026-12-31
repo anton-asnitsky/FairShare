@@ -41,7 +41,7 @@ DATA = Path(__file__).parent / "data"
 FLOOR_AREAS = {**dict.fromkeys(range(1, 5), 70), **dict.fromkeys(range(5, 9), 90), 9: 120, 10: 120}
 GROUND_FLOOR = {1, 2}
 DOCUMENTS = {("bylaws", 2)} | {
-    (name, 1) for name in ("bylaws", "lift-contract", "roof-warranty", "minutes-1", "minutes-2")
+    (name, 1) for name in ("bylaws", "lift-contract", "roof-warranty", "minutes-1", "minutes-2", "house")
 }
 CHANGED_CLAUSE = "7.4"  # the only difference between the two versions of the bylaws
 
@@ -69,7 +69,8 @@ class BuildingData:
 def read_building_data(folder: Path = DATA) -> BuildingData:
     building = _read_json(folder / "building.json")
     documents, clauses = [], []
-    for source in _read_json(folder / "documents.json")["documents"]:
+    content = _read_json(folder / "documents.json")
+    for source in content["documents"]:
         texts = source.pop("clauses")
         document = _make(Document, source)
         documents.append(document)
@@ -91,6 +92,7 @@ def read_building_data(folder: Path = DATA) -> BuildingData:
         residents=[_make(Resident, r) for r in building["residents"]],
     )
     check_building_data(data)
+    _check_only_proposed(clauses, content["onlyProposed"])
     return data
 
 
@@ -122,7 +124,7 @@ def _check_apartments(apartments: list[Apartment]) -> None:
 
 
 def _check_documents(data: BuildingData) -> None:
-    """BR1.2"""
+    """BR1.2, and the "House rules", which have no rule (BR15.2)"""
     _need({(d.documentId, d.version) for d in data.documents} == DOCUMENTS, "the documents are not the expected ones")
     for document_id in {d.documentId for d in data.documents}:
         versions = [d for d in data.documents if d.documentId == document_id]
@@ -133,6 +135,13 @@ def _check_documents(data: BuildingData) -> None:
     for number in texts[1].keys() | texts[2].keys():
         same = texts[1].get(number) == texts[2].get(number)
         _need(same or number == CHANGED_CLAUSE, f"clause {number} of the bylaws differs between the versions")
+
+
+def _check_only_proposed(clauses: list[Clause], named: list[str]) -> None:
+    """Each clause that speaks of a proposal is in the list that keeps it from suggesting a payer (BR14.5)."""
+    proposed = {clause.clauseId for clause in clauses if "proposed" in clause.text.lower()}
+    for clause_id in sorted(proposed.symmetric_difference(named)):
+        _need(False, f"Clause {clause_id} and the list of clauses that were only proposed do not fit")
 
 
 def _check_rules(data: BuildingData) -> None:

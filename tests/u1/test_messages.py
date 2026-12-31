@@ -159,7 +159,10 @@ def test_a_message_waits_until_the_committee_head_is_set(desk):
 # --- Who may read what ---------------------------------------------------------------------------
 
 
-FOR_RESIDENTS = ("askPlace", "notRegistered", "codeSent", "tooManyCodes", "wrongCode", "signedIn", "decision")
+FOR_RESIDENTS = (
+    *("askPlace", "notRegistered", "codeSent", "tooManyCodes", "wrongCode", "signedIn", "decision"),
+    *("chooseKind", "answer", "questionRefused", "questionLimit"),  # BR13.15 replaces BR10.7
+)
 
 
 @pytest.mark.parametrize("kind", [k for k in MessageKind if k not in FOR_RESIDENTS])

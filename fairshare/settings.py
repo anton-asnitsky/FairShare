@@ -2,7 +2,18 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
+from urllib.parse import urlsplit
+
+OLLAMA_URL = "http://host.docker.internal:11434"  # Ollama on this PC, as a container sees it
+SEARCH_MODEL = "embeddinggemma"
+OPENAI_MODEL = "gpt-6-luna"
+
+
+class AiProvider(StrEnum):
+    OPENAI = "openai"  # the default
+    GEMINI = "gemini"  # the way back
 
 
 class SettingMissing(Exception):
@@ -40,16 +51,33 @@ class AddressSettings:
 
 
 @dataclass(frozen=True)
+class SearchSettings:
+    """The model on this PC that turns clauses and questions into numbers. FairShare also starts without it (BR14.6)."""
+
+    ollama_url: str
+    model: str
+
+
+@dataclass(frozen=True)
+class AiSettings:
+    """The provider of the everyday model, with its key. Only a person changes it, never the program (BR13.19)."""
+
+    provider: str
+    key: str = field(repr=False)
+    model: str
+    larger_model: str  # asked only when no rule can be used (BR7.6); with OpenAI it is the same one
+
+
+@dataclass(frozen=True)
 class Settings:
     stores: StoreSettings
     secret: str = field(repr=False)
     committee_head: str = field(repr=False)  # empty: nobody may act on a case (BR8.5)
-    gemini_key: str = field(repr=False)
-    gemini_model: str
-    larger_model: str  # asked only when no rule can be used (BR7.6)
+    ai: AiSettings
     fingerprint_key: str = field(repr=False)  # without it an address or a code cannot be guessed (BR11.13)
     first_case_number: int  # above every case number that this bot has used before (BR11.16)
     google: GoogleSettings
+    search: SearchSettings
 
 
 def _optional(env: Mapping[str, str], name: str) -> str:
@@ -68,6 +96,42 @@ def _positive_number(env: Mapping[str, str], name: str) -> int:
     if not (value.isascii() and value.isdigit() and len(value) <= 9 and int(value) >= 1):
         raise SettingMissing(f"The setting {name} is not a whole number from 1 to 999999999.")
     return int(value)
+
+
+def _address(env: Mapping[str, str], name: str, default: str) -> str:
+    """The address of a program on this PC. A wrong one is named without its value."""
+    value = (_optional(env, name) or default).rstrip("/")
+    try:
+        parts = urlsplit(value)
+        fits = parts.scheme in ("http", "https") and bool(parts.hostname) and parts.port != 0
+    except ValueError:
+        fits = False
+    if not fits or parts.username or parts.path or parts.query or parts.fragment:
+        raise SettingMissing(f"The setting {name} is not an address such as {OLLAMA_URL}.")
+    return value
+
+
+def load_search_settings(env: Mapping[str, str]) -> SearchSettings:
+    return SearchSettings(
+        ollama_url=_address(env, "FAIRSHARE_OLLAMA_URL", OLLAMA_URL),
+        model=_optional(env, "FAIRSHARE_SEARCH_MODEL") or SEARCH_MODEL,
+    )
+
+
+def load_ai_settings(env: Mapping[str, str]) -> AiSettings:
+    """Only the key of the chosen provider is needed (BR13.19)."""
+    provider = _optional(env, "FAIRSHARE_AI_PROVIDER") or AiProvider.OPENAI
+    if provider == AiProvider.OPENAI:
+        model = _optional(env, "FAIRSHARE_OPENAI_MODEL") or OPENAI_MODEL
+        return AiSettings(AiProvider.OPENAI, _required(env, "OPENAI_API_KEY"), model, model)
+    if provider == AiProvider.GEMINI:
+        return AiSettings(
+            AiProvider.GEMINI,
+            _required(env, "GEMINI_API_KEY"),
+            _required(env, "FAIRSHARE_GEMINI_MODEL"),
+            _required(env, "FAIRSHARE_GEMINI_LARGER_MODEL"),
+        )
+    raise SettingMissing("The setting FAIRSHARE_AI_PROVIDER is not openai or gemini.")
 
 
 def load_store_settings(env: Mapping[str, str]) -> StoreSettings:
@@ -102,9 +166,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         stores=load_store_settings(env),
         secret=_required(env, "FAIRSHARE_SECRET"),
         committee_head=_optional(env, "COMMITTEE_HEAD_TELEGRAM_ID"),
-        gemini_key=_required(env, "GEMINI_API_KEY"),
-        gemini_model=_required(env, "FAIRSHARE_GEMINI_MODEL"),
-        larger_model=_required(env, "FAIRSHARE_GEMINI_LARGER_MODEL"),
+        ai=load_ai_settings(env),
         fingerprint_key=_required(env, "FAIRSHARE_FINGERPRINT_KEY"),
         first_case_number=_positive_number(env, "FAIRSHARE_FIRST_CASE_NUMBER"),
         google=GoogleSettings(
@@ -112,4 +174,5 @@ def load_settings(env: Mapping[str, str]) -> Settings:
             client_secret=_optional(env, "GMAIL_CLIENT_SECRET"),
             signin_file=Path(signin_file) if signin_file else None,
         ),
+        search=load_search_settings(env),
     )
