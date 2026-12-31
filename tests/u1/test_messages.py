@@ -162,6 +162,7 @@ def test_a_message_waits_until_the_committee_head_is_set(desk):
 FOR_RESIDENTS = (
     *("askPlace", "notRegistered", "codeSent", "tooManyCodes", "wrongCode", "signedIn", "decision"),
     *("chooseKind", "answer", "questionRefused", "questionLimit"),  # BR13.15 replaces BR10.7
+    *("closing", "notice"),  # BR18.7 replaces BR13.15
 )
 
 
@@ -204,7 +205,8 @@ def test_br8_1_the_proposal_shows_everything():
         "Source: rule R05, version 3",
     ):  # fmt: skip
         assert part in text
-    assert buttons == ((("Approve", "approve:1:1"), ("Correct", "correct:1:1"), ("Reject", "reject:1:1")),)
+    decide = (("Approve", "approve:1:1"), ("Correct", "correct:1:1"), ("Reject", "reject:1:1"))
+    assert buttons == (decide, (("Draft a notice", "notice:1"),))
 
 
 def test_br8_2_br8_13_br7_3_an_unclear_proposal_shows_unknown_and_no_approve():
@@ -212,7 +214,7 @@ def test_br8_2_br8_13_br7_3_an_unclear_proposal_shows_unknown_and_no_approve():
     text, buttons = texts.proposal_message(case, replace(REPORT, placeAnswer="no idea"), UNCLEAR, None)
     assert "Place: unknown" in text and "Fault: unknown" in text and "Urgency: unknown" in text
     assert "Source: none, no rule applies" in text
-    assert buttons == ((("Correct", "correct:2:1"), ("Reject", "reject:2:1")),)
+    assert buttons == ((("Correct", "correct:2:1"), ("Reject", "reject:2:1")), (("Draft a notice", "notice:2"),))
 
 
 def test_br8_1_a_long_report_is_shortened_and_marked():

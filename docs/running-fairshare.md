@@ -346,6 +346,77 @@ Then publish the flows again.
 
 If the new copy is no longer empty and you want to restore again, it needs new, empty volumes. That deletes data, so decide it separately.
 
+## Installing part 2 in the test copy
+
+Part 2 adds notices to all residents, the message to residents when a case is closed, and the daily reminder. Only the test copy gets it; the demo keeps its version of 30 December. The n8n flows did not change and need no new import.
+
+Both ways were tried once on 31 December 2026, in separate copies with invented data: the numbers of all records were the same after the way back. The flows and Telegram were not part of that trial.
+
+The scripts of this folder always build the program that is in the folder, `scripts\backup.ps1` too. So keep part 1 first, and make the backup without the script.
+
+1. **Keep the program of part 1**, before any script runs with the files of part 2:
+
+   ```powershell
+   docker image tag fairshare-full:local fairshare-full:part-1
+   docker image ls fairshare-full:part-1
+   docker image inspect fairshare-full:part-1 --format "{{.Id}}"
+   docker inspect fairshare-full-test-service-1 --format "{{.Image}}"
+   ```
+
+   The list must show one line. If the last two commands show the same value, the copy runs exactly this program. Docker can also give the same program another number when it is built again. If the values differ, compare the files:
+
+   ```powershell
+   docker exec fairshare-full-test-service-1 sh -c "find /app -type f -name '*.py' -o -type f -name '*.json' | sort | xargs sha256sum | sha256sum; pip freeze 2>/dev/null | sha256sum"
+   docker run --rm --network none --entrypoint sh fairshare-full:part-1 -c "find /app -type f -name '*.py' -o -type f -name '*.json' | sort | xargs sha256sum | sha256sum; pip freeze 2>/dev/null | sha256sum"
+   ```
+
+   Both must show the same two values. **If not, stop here** and change nothing.
+
+2. **Let everything arrive.** Send nothing more to the test bot. In n8n, wait until the last message has arrived, then unpublish Messages, Timer and Health of the test bot.
+3. **Back up with the program of part 1.** Write this file as `backups\part-1.yaml`; it stops Docker from building anything:
+
+   ```yaml
+   services:
+     tool: &part_1
+       image: fairshare-full:part-1
+       build: !reset null
+       pull_policy: never
+     service: *part_1
+   ```
+
+   ```powershell
+   docker compose --project-name fairshare-full-test --env-file .env.test stop service
+   docker compose --project-name fairshare-full-test --env-file .env.test --file compose.yaml --file backups\part-1.yaml run --rm --no-deps tool python -m fairshare.record_store.backup backup /backups/before-part-2.json
+   ```
+
+   Expected: "The backup is complete", with the number of records. Otherwise start the service again with `docker compose --project-name fairshare-full-test --env-file .env.test start service`, and do not go on.
+
+4. **Install part 2.** The data stays, and nothing is restored:
+
+   ```powershell
+   scripts\start.ps1
+   ```
+
+5. Publish Messages, Timer and Health of the test bot again, and try the bot. After 09:00 the first daily reminder comes within a minute, if a case waits for more than 24 hours.
+
+**Going back.** Part 1 cannot read what part 2 has written, for example the line in the history that a notice was sent. So it starts as an empty copy of its own, `fairshare-full-part-1`, and gets the backup of step 3. What was written since then is not in it. The data of part 2 stays where it is.
+
+First unpublish the three flows, as in step 2. Then look for the highest case number in the Telegram chat, and write a higher one into `.env.test`, for example `FAIRSHARE_FIRST_CASE_NUMBER=201`. The backup does not know the cases that were opened after it. Without this step new cases would get the same numbers again, and an old button could act on a new case.
+
+Then:
+
+```powershell
+docker compose --project-name fairshare-full-test --env-file .env.test stop
+docker compose --project-name fairshare-full-part-1 --env-file .env.test --file compose.yaml --file backups\part-1.yaml up --detach --no-build --wait
+docker compose --project-name fairshare-full-part-1 --env-file .env.test --file compose.yaml --file backups\part-1.yaml stop service
+docker compose --project-name fairshare-full-part-1 --env-file .env.test --file compose.yaml --file backups\part-1.yaml run --rm --no-deps tool python -m fairshare.record_store.backup restore /backups/before-part-2.json
+docker compose --project-name fairshare-full-part-1 --env-file .env.test --file compose.yaml --file backups\part-1.yaml start service
+```
+
+Compare the numbers of the restore with those of the backup. Then publish the flows again. The scripts of this folder do not know this copy; use `stop` and `start` with its project name and both files. The sign-in by email needs the [Google sign-in](#5-google-for-the-emails-with-sign-in-codes) again, whose script works only with the test copy; residents who are signed in stay signed in.
+
+To use part 2 again, stop `fairshare-full-part-1` in the same way, write a number above every case number in the chat into `.env.test` again, and run `scripts\start.ps1`. Do not press buttons of messages that the other copy sent.
+
 ## The experiment: who pays?
 
 It measures how well rules and AI models find who pays for 20 invented faults. It is a program of its own: it reads only files of this project, and cannot reach the bot, its tables or n8n. It needs [Ollama](#10-ollama-for-the-search-in-the-documents) and an OpenAI account with prepaid credit. Do not run it during a demo, because the local model needs the memory of the PC.
@@ -384,7 +455,7 @@ scripts\restore.ps1 -File backups\NAME.json
 
 - A backup holds both stores in one file. It contains account numbers, so `backups\` never goes into Git.
 - The service stops for a moment, so nothing changes during the backup.
-- A backup of piece 1 fits only piece 1. One of piece 2 also fits this version, but not the other way round.
+- A backup of piece 1 fits only piece 1. One of piece 2 or of part 1 also fits this version, but not the other way round.
 - A restore needs the same `FAIRSHARE_FINGERPRINT_KEY` as before; otherwise run `scripts\load.ps1` afterwards. The Google sign-in is not in the backup.
 - A restore needs an empty copy: set it up and start it, but do not load it. It then compares the number of records and the total of the charges. Data that exists is never overwritten.
 
@@ -429,6 +500,9 @@ To stop FairShare: `docker compose --project-name fairshare-full-test --env-file
 - If the AI model fails, FairShare does not use the other provider. A person changes the setting.
 - A question gets an answer only if one clause answers it in its own words. Otherwise the bot says that it cannot answer, also when two clauses together would help.
 - For a possible share the text must name the place and one plain price, and the place must have exactly one rule.
+- If the service stops while an own notice with an emergency word is being saved, and n8n does not try again, only the emergency is saved. Write the notice again.
+- When the PC was off at 09:00, the reminder comes at the next start, on the same day only. A day that was missed is not made up for.
+- A notice that was sent cannot be taken back.
 - Do not change records in NocoDB by hand, except to repair a charge.
 
 ## Checks for developers

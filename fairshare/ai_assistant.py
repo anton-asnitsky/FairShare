@@ -1,5 +1,6 @@
-"""AiAssistant: has the everyday model read a text into values from fixed lists, and point to the clause
-that answers a question. The instructions and the checks are the same for every provider (BR13.19).
+"""AiAssistant: has the everyday model read a text into values from fixed lists, point to the clause
+that answers a question, and draft a notice. The instructions and the checks are the same for every
+provider (BR13.19).
 
 One reading says whether a text reports a fault or asks a question, and what about (BR12.3, before
 BR4.1). The model gets the text and the lists, and nothing else (BR11.12). It does not get the sender's
@@ -19,7 +20,9 @@ TIME_LIMIT = 14.0  # seconds, for both tries together (BR4.7, now BR13.17)
 FIRST_TRY = 9.0  # leaves time for the second one
 PICK_TIME_LIMIT = 10.0  # the same for picking a clause
 PICK_FIRST_TRY = 7.0
-EFFORT = "low"  # both tasks are easy, and a resident waits for them
+DRAFT_TIME_LIMIT = 30.0  # the same for drafting a notice (BR17.7)
+DRAFT_FIRST_TRY = 15.0
+EFFORT = "low"  # all three tasks are easy, and somebody waits for them
 APARTMENTS = range(1, 11)
 MAX_PRICE_WORDS = 100
 NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
@@ -103,6 +106,46 @@ Never guess. A clause that only has some words in common with the question does 
 Some clauses are marked. "ended" means that their document is no longer valid, "only proposed" that nothing was
 decided. Choose such a clause only if no unmarked clause answers the question."""
 
+# Everything that the model hears about a case (BR17.4). None of these names has a word that a draft may not have.
+NOTICE_PLACES = {
+    Place.ROOF: "the roof",
+    Place.LOBBY: "the lobby",
+    Place.STAIRWELL: "the stairwell",
+    Place.LIFT: "the lift",
+    Place.PARKING: "the parking area",
+    Place.GARDEN: "the garden",
+    Place.OUTSIDE_WALLS: "the outside walls",
+    Place.MAIN_PIPES: "the main pipes of the building",
+    Place.INSIDE_APARTMENT: "one of the apartments",
+}
+NOTICE_FAULTS = {
+    Fault.LEAK: "a leak",
+    Fault.BURST_PIPE: "a burst pipe",
+    Fault.BLOCKED_DRAIN: "a blocked drain",
+    Fault.BROKEN_LIGHT: "a broken light",
+    Fault.BROKEN_DOOR_OR_GATE: "a broken door or gate",
+    Fault.WALL_CRACK: "a crack in a wall",
+    Fault.ROUTINE_LIFT_FAULT: "a routine fault of the lift",
+    Fault.LIFT_REPAIR_OUTSIDE_CONTRACT: "a lift repair",
+    Fault.PESTS: "pests",
+    Fault.NOISE: "noise",
+}
+BEING_HANDLED, DECIDED = "being handled", "decided"
+
+NOTICE_INSTRUCTIONS = """You draft a short notice from the committee of an apartment building to all its residents.
+You get the place of a fault, the fault, and its state. This is all that you know. Use nothing else.
+
+Write one to three plain, friendly sentences in English, without a greeting, a title or a signature.
+- Say what is wrong and where.
+- If the state is "being handled", say that the committee is dealing with it.
+- If the state is "decided", say that the committee has decided how to go on.
+- If the place is "one of the apartments", write exactly these words, never "one apartment" or "an apartment".
+- Do not address the readers, and do not begin with "Residents". Never write "tenants", "owners" or "share".
+
+Never write a number, a date, a time, a price or a link, and name no person and no apartment.
+Never write who pays, or anything about money, a contract, a warranty or a document.
+Never promise when something will be repaired, and never say that it is repaired."""
+
 
 @dataclass(frozen=True)
 class Reading:
@@ -145,6 +188,11 @@ class Picker(Protocol):
         """The clause that answers the question, or None if the model is unavailable."""
 
 
+class Writer(Protocol):
+    def draft_notice(self, place: str, fault: str, is_decided: bool) -> str | None:
+        """The words of the model as they are, or None if there are none."""
+
+
 class AiAssistant:
     def __init__(self, model: AiModel) -> None:
         self._model = model
@@ -176,6 +224,25 @@ class AiAssistant:
         limits = PICK_FIRST_TRY, PICK_TIME_LIMIT
         task = Task("pick clause", PICK_INSTRUCTIONS, message, schema, "clause", *limits, effort=EFFORT)
         return self._model.ask(task, accept)
+
+    def draft_notice(self, place: str, fault: str, is_decided: bool) -> str | None:
+        """There is no field for a report, a payer, a price, a person or a case number (BR17.4). With an
+        unknown place or fault the model is not asked. What it may write is checked by Notices (BR17.6)."""
+        where, what = NOTICE_PLACES.get(Place(place)), NOTICE_FAULTS.get(Fault(fault))
+        if where is None or what is None:
+            return None
+        message = {"place": where, "fault": what, "state": DECIDED if is_decided else BEING_HANDLED}
+        schema = {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}
+        limits = DRAFT_FIRST_TRY, DRAFT_TIME_LIMIT
+        task = Task("draft notice", NOTICE_INSTRUCTIONS, message, schema, "notice", *limits, effort=EFFORT)
+        return self._model.ask(task, _written_text)
+
+
+def _written_text(answer: dict[str, Any]) -> str:
+    text = answer.get("text")
+    if not isinstance(text, str):
+        raise TryAgain(NOT_USABLE)
+    return text
 
 
 def to_reading(answer: dict[str, Any], text: str, sender_apartment: int | None) -> Reading:

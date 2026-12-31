@@ -45,7 +45,8 @@ def test_ac1_from_report_to_ten_charges(world):
     assert "Your share: ₪450.00" in decisions[0].text
     assert world.press("close:1") is Result.DONE
     assert world.case().state == "closed" and world.case().closedAt
-    assert world.history() == ["reported", "proposed", "approved", "priced", "confirmed", "closed"]  # BR11.11
+    lines = ["reported", "proposed", "approved", "priced", "confirmed", "closed", "closingSent"]
+    assert world.history() == lines  # BR11.11, and BR18.2 for the last one
 
 
 def test_br8_7_a_decision_does_not_close_the_case(world):
@@ -152,7 +153,7 @@ def test_br8_12_cancelling_the_shares_offers_enter_price_again(world):
     world.shown_shares(ME)
     assert world.press("cancelsplit:1:1") is Result.DONE
     assert (world.splits(), world.case().state) == (["cancelled"], "waitingForPrice")
-    assert world.buttons("waitingForPrice") == ["price:1:1", "correct:1:1", "reject:1:1"]
+    assert world.buttons("waitingForPrice") == ["price:1:1", "correct:1:1", "reject:1:1", "notice:1"]
     assert world.press("price:1:1") is Result.DONE
 
 
@@ -261,6 +262,7 @@ def test_br8_5_nfr2_only_the_committee_head_can_press(world, capture_logs, stage
     refused = [m for m in after["HandledMessage"] if "tg-foreign" in m]
     assert len(refused) == 1 and "refused" in refused[0]
     after["HandledMessage"].remove(refused[0])
+    assert len(after.pop("ReminderDay")) == 1  # the timer has only noted that nothing is due today (BR19.4)
     assert after == before
     assert sender not in capture_logs()
     assert world.press(value) is Result.DONE  # the button itself was a working one

@@ -28,12 +28,14 @@ def sample(name, records=FULL):
 
 
 def test_fr1_1_the_entities_and_their_stores():
-    assert len(ENTITIES) == 20  # the seventeen of piece 1, Draft, and IncomingText and Question of the full version
+    # The seventeen of piece 1, Draft, and IncomingText, Question, Notice, ClosingNotice and ReminderDay of the
+    # full version.
+    assert len(ENTITIES) == 23
     assert {type(r) for r in FULL} == {*ENTITIES, ServiceInfo}
     private = {e.__name__ for e in entities_of(PRIVATE)}
     assert private == {
         "TelegramLink", "SignInCode", "AwaitedInput", "HandledMessage", "IncomingText", "Question", "Draft",
-        "OutgoingMessage",
+        "OutgoingMessage", "Notice", "ClosingNotice", "ReminderDay",
     }  # fmt: skip
 
 

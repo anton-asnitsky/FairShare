@@ -3,7 +3,7 @@
 from fairshare.case_manager.corrections import STEPS, Corrections
 from fairshare.case_manager.decisions import Decisions
 from fairshare.case_manager.emergencies import Emergencies
-from fairshare.case_manager.files import Answer, CaseFile, Parts, open_all_files, open_file
+from fairshare.case_manager.files import OPEN_STATES, Answer, CaseFile, Parts, open_all_files, open_file
 from fairshare.case_manager.joining import Joining
 from fairshare.case_manager.own_cases import OwnCases, unchanged_since
 from fairshare.case_manager.payers import PayerFinder
@@ -15,6 +15,7 @@ from fairshare.case_manager.recovery import Recovery
 from fairshare.case_manager.shares import ChangedShares
 
 __all__ = [
+    "OPEN_STATES",
     "STEPS",
     "Answer",
     "CaseFile",
@@ -34,11 +35,11 @@ class CaseManager:
         self.joining = Joining(parts)
         self.shares = ChangedShares(parts)
         self.emergencies = Emergencies(parts)
-        self.recovery = Recovery(parts, self.emergencies, self.joining, proposals, self.shares)
+        self.own_cases = OwnCases(parts, self.joining)
+        self.recovery = Recovery(parts, self.emergencies, self.joining, proposals, self.shares, self.own_cases)
         self.corrections = Corrections(parts, payers, proposals)
         self.progress = Progress(parts, self.recovery, self.joining, payers, proposals, self.corrections)
         self.reports = Reports(parts)
-        self.own_cases = OwnCases(parts, self.joining)
         self.decisions = Decisions(self.recovery)
         self.prices = Prices(parts, self.recovery)
 

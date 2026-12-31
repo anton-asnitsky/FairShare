@@ -114,7 +114,7 @@ def test_br12_8_neither_becomes_a_case_of_its_own_that_can_be_corrected(world):
         world.write(sender, "Good morning")
     assert [report.caseId for report in world.reports()] == [1, 2]
     assert world.proposal(1).unclearReason == "notAFault"
-    assert world.buttons("proposal") == ["correct:2:1", "reject:2:1"]
+    assert world.buttons("proposal") == ["correct:2:1", "reject:2:1", "notice:2"]
 
 
 def test_br12_9_ac40_without_the_model_the_committee_head_chooses(world):

@@ -1,4 +1,4 @@
-"""Completing a case: every step that follows from what is already saved (workflows 6 to 9, 15 to 17).
+"""Completing a case: every step that follows from what is already saved (workflows 6 to 9, 15 to 17, 32).
 
 An action saves one thing that makes it count, for example "this proposal is approved". Everything
 that follows is done here, each step only if its result is missing. So the normal way, a repeated
@@ -8,21 +8,28 @@ Only one thing is left to Progress, because it can need the AI model: finding th
 case or of a decided correction.
 """
 
+from dataclasses import replace
+
 from fairshare import texts
 from fairshare.case_manager.emergencies import Emergencies
 from fairshare.case_manager.files import CaseFile, Parts
 from fairshare.case_manager.joining import Joining
+from fairshare.case_manager.own_cases import OwnCases
 from fairshare.case_manager.proposals import Proposals
 from fairshare.case_manager.shares import ChangedShares
 from fairshare.logs import log_failure
 from fairshare.model import (
+    NOT_SENT,
     ActorRole,
     AwaitedKind,
     CaseState,
     Charge,
+    ClosingNotice,
     DraftKind,
     EventAction,
     MessageKind,
+    Notice,
+    NoticeStatus,
     Payer,
     ProposalStatus,
     Split,
@@ -42,6 +49,7 @@ class Recovery:
         joining: Joining,
         proposals: Proposals,
         shares: ChangedShares,
+        own_cases: OwnCases,
     ) -> None:
         self._parts = parts
         self._store = parts.store
@@ -49,10 +57,12 @@ class Recovery:
         self._joining = joining
         self._proposals = proposals
         self._shares = shares
+        self._own_cases = own_cases
 
     def complete(self, file: CaseFile) -> None:
         if file.case.state == CaseState.JOINED:
             self._joining.finish(file)
+            self._end_unsent_notice(file)
             return
         self._emergencies.complete(file)
         self._joining.follow_links(file)
@@ -65,7 +75,12 @@ class Recovery:
         if file.case.state == CaseState.CLOSED:
             file.add_event(EventAction.CLOSED, HEAD)
         self._tell_residents(file)
+        closing = self._tell_of_closing(file)
         self._tell_committee_head(file)
+        if closing:
+            self._store.update(replace(closing, finishedAt=file.now))
+        if file.case.state in (CaseState.CLOSED, CaseState.REJECTED):
+            self._end_unsent_notice(file)
         if self._is_applied(file):
             self._parts.waiting.end_change(file.case_id)
             file.remove_draft()
@@ -173,6 +188,42 @@ class Recovery:
             text = texts.decision(file.case, proposal, citation, shares.get(apartment), by_hand)
             about = About(cause, file.case_id, proposal.proposalId)
             self._parts.outbox.to_resident(MessageKind.DECISION, about, chat, text)
+
+    def _tell_of_closing(self, file: CaseFile) -> ClosingNotice | None:
+        """One closing message for everyone with a report on the case, also for who joined late (BR18.1, BR18.2).
+        Gives what is left to be marked as finished. A case that was closed before stays silent (BR18.4)."""
+        closing = self._store.get(ClosingNotice, caseId=file.case_id) if file.case.state == CaseState.CLOSED else None
+        if closing is None or closing.finishedAt is not None:
+            return None
+        count = 0
+        for resident_id in dict.fromkeys(report.residentId for report in file.reports):
+            count += self._prepare_closing(file, resident_id)
+        file.add_event(EventAction.CLOSING_SENT, HEAD, reason=texts.notice_history(count))
+        return closing
+
+    def _prepare_closing(self, file: CaseFile, resident_id: str) -> bool:
+        """The shares come from the recorded charges only; nothing is charged here (BR18.5)."""
+        cause = f"{file.case_id}:{resident_id}"
+        if self._parts.outbox.is_prepared(MessageKind.CLOSING, cause):
+            return True
+        chat = self._parts.identity.account_of(resident_id)
+        apartment = self._parts.identity.apartment_of(resident_id)
+        if chat is None or apartment is None:
+            log_failure("tell resident", "the resident has no linked account", file.case_id)
+            return False
+        own = self._own_cases.with_details(file.case, apartment)
+        if own.decided is None:
+            log_failure("tell resident", "a closed case has no decision", file.case_id)
+            return False
+        text = texts.closing(file.case, own.decided, own.citation, own.share, own.all_take_part, apartment)
+        self._parts.outbox.to_resident(MessageKind.CLOSING, About(cause, file.case_id), chat, text)
+        return True
+
+    def _end_unsent_notice(self, file: CaseFile) -> None:
+        """Nobody can send a notice about a case that has ended; one that is being sent goes on (BR17.17)."""
+        for notice in self._store.find(Notice, caseId=file.case_id):
+            if notice.status in NOT_SENT:
+                self._store.update(notice.moved(NoticeStatus.ENDED))
 
     def _reported_in_time(self, file: CaseFile) -> list[str]:
         """The residents whose report was on the case before the decision, by the order of the history."""

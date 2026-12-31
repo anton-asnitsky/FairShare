@@ -51,6 +51,15 @@ class Identity:
         links = sorted(self._store.find(TelegramLink, residentId=resident_id), key=lambda link: link.linkedAt)
         return links[-1].telegramAccount if links else None
 
+    def signed_in(self) -> tuple[str, ...]:
+        """All residents with a linked account, each once (BR17.12)."""
+        linked = {link.residentId for link in self._store.find(TelegramLink)}
+        return tuple(sorted(r.residentId for r in self._store.find(Resident) if r.residentId in linked))
+
+    def names(self) -> list[str]:
+        """The names of all residents, only to find them in a text (BR17.6)."""
+        return [resident.name for resident in self._store.find(Resident)]
+
     def apartment_of(self, resident_id: str) -> int | None:
         resident = self._store.get(Resident, residentId=resident_id)
         return resident.apartmentNumber if resident else None

@@ -57,6 +57,12 @@
 
 - **Construction Verification Command**: docker compose -f compose.test.yaml run --rm --build full pytest tests --cov=fairshare --cov-fail-under=80 && node flows/build.mjs --check && node --test "flows/tests/**/*.test.mjs" "scripts/tests/*.test.mjs"
 
+
+
+
+
+
+
 ## Phase Progress
 <!-- Status values: Pending, Active, Verified, Skipped -->
 
@@ -117,7 +123,7 @@
 - **Current Stage**: functional-design
 - **Next Stage**: code-generation
 - **Status**: Running
-- **Last Updated**: 2026-12-30T13:18:11Z
+- **Last Updated**: 2026-12-31T13:28:36Z
 
 - **Construction Autonomy Mode**: gated
 

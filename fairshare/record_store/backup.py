@@ -59,7 +59,7 @@ def restore(store: RecordStore, path: Path) -> dict[str, Any]:
                 "This backup was made by another version of FairShare and cannot be restored here. "
                 "A backup of piece 1 fits only piece 1 (see docs/running-fairshare.md)."
             )
-        # Only the tables of the full version may be missing; they start empty (BR16.3).
+        # Only the five tables of the full version may be missing; they start empty (BR20.1, before BR16.3).
         tables = {entity.__name__: [] for entity in MAY_BE_MISSING} | content["tables"]
         counts = {entity.__name__: 0 for entity in MAY_BE_MISSING} | content["summary"]["records"]
         rows = {entity: tables[entity.__name__] for entity in ENTITIES}

@@ -9,7 +9,7 @@ there is nothing left to check.
 
 from fairshare.case_manager.files import CaseFile
 from fairshare.case_manager.recovery import Recovery
-from fairshare.model import CaseState, Payer, ProposalStatus, SplitStatus
+from fairshare.model import CaseState, ClosingNotice, Payer, ProposalStatus, SplitStatus
 
 
 class Decisions:
@@ -54,11 +54,15 @@ class Decisions:
         return True
 
     def close(self, file: CaseFile, again: bool) -> bool:
-        """A step of its own; no decision closes a case (BR8.7)."""
+        """A step of its own; no decision closes a case (BR8.7). It counts from the state on; the notice that
+        is saved before it says that everyone who reported the case has to hear of it (workflow 32)."""
         if again and file.case.state == CaseState.CLOSED:
             return True
         if file.case.state != CaseState.DECIDED:
             return False
+        store = file.parts.store
+        if store.get(ClosingNotice, caseId=file.case_id) is None:  # an earlier press may have saved it (BR18.1)
+            store.insert_once(ClosingNotice(caseId=file.case_id, dueAt=file.now))
         file.move(CaseState.CLOSED, closedAt=file.now)
         self._recovery.complete(file)
         return True

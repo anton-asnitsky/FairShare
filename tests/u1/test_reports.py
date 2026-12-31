@@ -36,7 +36,7 @@ def test_ac1_br7_1_a_fitting_rule_gives_the_proposal(world):
     assert (proposal.payer, proposal.ruleId, proposal.source) == ("shared", "R01", "rule")
     assert world.history() == ["reported", "proposed"]
     assert [m.kind for m in world.messages()] == ["proposal"]  # BR10.3: no reply to the resident
-    assert world.buttons("proposal") == ["approve:1:1", "correct:1:1", "reject:1:1"]
+    assert world.buttons("proposal") == ["approve:1:1", "correct:1:1", "reject:1:1", "notice:1"]
 
 
 def test_br2_4_a_proposal_keeps_the_rule_it_used(world):
@@ -89,7 +89,7 @@ def test_ac5_br7_5_the_owner_where_it_started_is_responsible(world):
 def test_br7_2_unclear_goes_to_the_committee_head(world, text, reason):
     world.write(ME, text)
     assert (world.proposal().payer, world.proposal().unclearReason) == ("unclear", reason)
-    assert world.buttons("proposal") == ["correct:1:1", "reject:1:1"]
+    assert world.buttons("proposal") == ["correct:1:1", "reject:1:1", "notice:1"]
     assert world.press("approve:1:1") is Result.REFUSED  # BR8.2, now BR8.13
     assert world.case().state == "waitingForDecision"
     assert world.messages("askPlace") == [] and world.charges() == {}
@@ -184,7 +184,7 @@ def test_br4_4_without_an_answer_the_timer_makes_it_unclear(world):
     world.clock.move(seconds=1)
     world.timer()
     assert world.proposal().unclearReason == "placeOrFaultUnknown"
-    assert world.buttons("proposal") == ["correct:1:1", "reject:1:1"] and world.awaited() == []
+    assert world.buttons("proposal") == ["correct:1:1", "reject:1:1", "notice:1"] and world.awaited() == []
 
 
 def test_br4_4_right_after_a_start_no_waiting_is_closed(world):

@@ -7,6 +7,7 @@ import pytest
 
 from fairshare.conversation_router import Result
 from fairshare.model import (
+    ABOUT_A_NOTICE,
     CHOICES_OF_A_TEXT,
     ButtonAction,
     CaseEvent,
@@ -275,11 +276,11 @@ def test_fr8_12_correct_after_the_approval_brings_the_case_back(world, stage):
 def test_br8_13_an_unclear_proposal_has_correct_and_reject_but_no_approve():
     world = World()
     world.write(ME, "The model is down")
-    assert world.buttons("proposal") == ["correct:1:1", "reject:1:1"]
+    assert world.buttons("proposal") == ["correct:1:1", "reject:1:1", "notice:1"]
     assert world.press("approve:1:1") is Result.REFUSED
     world.choose_payer("covered")
     world.say("Agreed")
-    assert world.buttons("proposal") == ["approve:1:2", "correct:1:2", "reject:1:2"]
+    assert world.buttons("proposal") == ["approve:1:2", "correct:1:2", "reject:1:2", "notice:1"]
 
 
 def test_br8_19_only_the_newest_proposal_can_be_approved(world):
@@ -297,7 +298,7 @@ def test_br8_15_after_a_second_shared_approval_enter_price_is_offered_again(worl
     world.choose_place("lobby", "brokenLight")
     world.say("Wrong place")
     world.press("approve:1:2")
-    assert world.buttons("waitingForPrice") == ["price:1:2", "correct:1:2", "reject:1:2"]
+    assert world.buttons("waitingForPrice") == ["price:1:2", "correct:1:2", "reject:1:2", "notice:1"]
     world.press("price:1:2")
     world.say("880")
     assert world.press("confirm:1:2") is Result.DONE
@@ -517,7 +518,8 @@ def test_br8_24_nfr2_another_account_cannot_press_a_new_button(world, value, sen
 
 def test_br8_24_every_new_button_was_tried():
     first = {"approve", "reject", "price", "cancelprice", "confirm", "change", "cancelsplit", "close"}
-    assert {value.split(":")[0] for value in NEW_BUTTONS} == set(ButtonAction) - first - {"open"} - {*CHOICES_OF_A_TEXT}
+    others = {"open", *CHOICES_OF_A_TEXT, *ABOUT_A_NOTICE}  # those of a notice are tried in tests/u4 (BR17.1)
+    assert {value.split(":")[0] for value in NEW_BUTTONS} == set(ButtonAction) - first - others
 
 
 def test_br8_24_another_account_cannot_type_the_reason(world):
