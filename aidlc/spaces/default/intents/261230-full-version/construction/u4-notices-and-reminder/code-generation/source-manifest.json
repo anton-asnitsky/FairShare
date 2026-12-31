@@ -1,0 +1,160 @@
+{
+  "stage": "code-generation",
+  "unit": "u4-notices-and-reminder",
+  "version": 1,
+  "writes": [
+    {
+      "path": ".github/workflows/tests.yml"
+    },
+    {
+      "path": "docs/running-fairshare.md"
+    },
+    {
+      "path": "fairshare/ai_assistant.py"
+    },
+    {
+      "path": "fairshare/api.py"
+    },
+    {
+      "path": "fairshare/case_manager/__init__.py"
+    },
+    {
+      "path": "fairshare/case_manager/decisions.py"
+    },
+    {
+      "path": "fairshare/case_manager/own_cases.py"
+    },
+    {
+      "path": "fairshare/case_manager/recovery.py"
+    },
+    {
+      "path": "fairshare/conversation_router.py"
+    },
+    {
+      "path": "fairshare/daily_reminder.py"
+    },
+    {
+      "path": "fairshare/identity.py"
+    },
+    {
+      "path": "fairshare/model.py"
+    },
+    {
+      "path": "fairshare/notice_checks.py"
+    },
+    {
+      "path": "fairshare/notices.py"
+    },
+    {
+      "path": "fairshare/open_work.py"
+    },
+    {
+      "path": "fairshare/outbox.py"
+    },
+    {
+      "path": "fairshare/record_store/backup.py"
+    },
+    {
+      "path": "fairshare/service.py"
+    },
+    {
+      "path": "fairshare/texts.py"
+    },
+    {
+      "path": "fairshare/waiting.py"
+    },
+    {
+      "path": "flows/tests/u4/buttons.test.mjs"
+    },
+    {
+      "path": "flows/tests/u4/guide.test.mjs"
+    },
+    {
+      "path": "flows/tests/u4/trace.test.mjs"
+    },
+    {
+      "path": "tests/u1/samples.py"
+    },
+    {
+      "path": "tests/u1/test_api.py"
+    },
+    {
+      "path": "tests/u1/test_decisions.py"
+    },
+    {
+      "path": "tests/u1/test_messages.py"
+    },
+    {
+      "path": "tests/u1/test_model.py"
+    },
+    {
+      "path": "tests/u1/test_reports.py"
+    },
+    {
+      "path": "tests/u1/test_stops_and_repeats.py"
+    },
+    {
+      "path": "tests/u1/test_whole_way.py"
+    },
+    {
+      "path": "tests/u1/world.py"
+    },
+    {
+      "path": "tests/u2/test_corrections.py"
+    },
+    {
+      "path": "tests/u2/test_emergencies.py"
+    },
+    {
+      "path": "tests/u2/test_suggestion_cases.py"
+    },
+    {
+      "path": "tests/u3/test_sorting.py"
+    },
+    {
+      "path": "tests/u3/world.py"
+    },
+    {
+      "path": "tests/u4/__init__.py"
+    },
+    {
+      "path": "tests/u4/conftest.py"
+    },
+    {
+      "path": "tests/u4/test_closing.py"
+    },
+    {
+      "path": "tests/u4/test_delivery.py"
+    },
+    {
+      "path": "tests/u4/test_drafting.py"
+    },
+    {
+      "path": "tests/u4/test_model.py"
+    },
+    {
+      "path": "tests/u4/test_notice_checks.py"
+    },
+    {
+      "path": "tests/u4/test_open_work.py"
+    },
+    {
+      "path": "tests/u4/test_reminder.py"
+    },
+    {
+      "path": "tests/u4/test_sending.py"
+    },
+    {
+      "path": "tests/u4/test_stops.py"
+    },
+    {
+      "path": "tests/u4/test_storage.py"
+    },
+    {
+      "path": "tests/u4/test_whole_way.py"
+    },
+    {
+      "path": "tests/u4/world.py"
+    }
+  ]
+}

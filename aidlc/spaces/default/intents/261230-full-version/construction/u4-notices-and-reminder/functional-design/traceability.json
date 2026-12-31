@@ -1,0 +1,252 @@
+{
+  "stage": "functional-design",
+  "unit": "u4-notices-and-reminder",
+  "upstream_ids": [
+    "FR12.8",
+    "FR12.9",
+    "FR12.10",
+    "FR12.11",
+    "FR13.1",
+    "FR13.2",
+    "FR13.3",
+    "FR13.4",
+    "FR13.5",
+    "FR13.6",
+    "FR13.7",
+    "FR13.8",
+    "FR13.9",
+    "FR13.10",
+    "FR14.1",
+    "FR14.2",
+    "FR14.3",
+    "FR14.4",
+    "FR14.5",
+    "FR15.1",
+    "FR15.2",
+    "FR15.3",
+    "FR15.4",
+    "FR15.5",
+    "FR10.2",
+    "FR8.8",
+    "FR8.10"
+  ],
+  "coverage": [
+    {
+      "id": "FR12.8",
+      "status": "N/A",
+      "target": "u3-questions-and-experiment"
+    },
+    {
+      "id": "FR12.9",
+      "status": "N/A",
+      "target": "u3-questions-and-experiment"
+    },
+    {
+      "id": "FR12.10",
+      "status": "N/A",
+      "target": "u3-questions-and-experiment"
+    },
+    {
+      "id": "FR12.11",
+      "status": "N/A",
+      "target": "u3-questions-and-experiment"
+    },
+    {
+      "id": "FR13.1",
+      "status": "OK",
+      "target": "BR17.2, BR17.3, BR19.5"
+    },
+    {
+      "id": "FR13.2",
+      "status": "OK",
+      "target": "BR17.4, BR17.5, BR17.6, BR17.10"
+    },
+    {
+      "id": "FR13.3",
+      "status": "OK",
+      "target": "BR17.8"
+    },
+    {
+      "id": "FR13.4",
+      "status": "OK",
+      "target": "BR17.7, BR17.9"
+    },
+    {
+      "id": "FR13.5",
+      "status": "OK",
+      "target": "BR17.8, BR17.10, BR17.11"
+    },
+    {
+      "id": "FR13.6",
+      "status": "OK",
+      "target": "BR17.11, BR17.12, BR17.13"
+    },
+    {
+      "id": "FR13.7",
+      "status": "OK",
+      "target": "BR17.6, BR17.7, BR17.15"
+    },
+    {
+      "id": "FR13.8",
+      "status": "OK",
+      "target": "BR17.14"
+    },
+    {
+      "id": "FR13.9",
+      "status": "OK",
+      "target": "BR17.11, BR17.17"
+    },
+    {
+      "id": "FR13.10",
+      "status": "OK",
+      "target": "BR17.15, BR17.16"
+    },
+    {
+      "id": "FR14.1",
+      "status": "OK",
+      "target": "BR18.1, BR18.3, BR18.6"
+    },
+    {
+      "id": "FR14.2",
+      "status": "OK",
+      "target": "BR18.3"
+    },
+    {
+      "id": "FR14.3",
+      "status": "OK",
+      "target": "BR18.2"
+    },
+    {
+      "id": "FR14.4",
+      "status": "OK",
+      "target": "BR18.1, BR18.4"
+    },
+    {
+      "id": "FR14.5",
+      "status": "OK",
+      "target": "BR18.5"
+    },
+    {
+      "id": "FR15.1",
+      "status": "OK",
+      "target": "BR19.1, BR19.2"
+    },
+    {
+      "id": "FR15.2",
+      "status": "OK",
+      "target": "BR19.3"
+    },
+    {
+      "id": "FR15.3",
+      "status": "OK",
+      "target": "BR19.2, BR19.3"
+    },
+    {
+      "id": "FR15.4",
+      "status": "OK",
+      "target": "BR19.1, BR19.4"
+    },
+    {
+      "id": "FR15.5",
+      "status": "OK",
+      "target": "BR19.6"
+    },
+    {
+      "id": "FR10.2",
+      "status": "OK",
+      "target": "BR18.7"
+    },
+    {
+      "id": "FR8.8",
+      "status": "OK",
+      "target": "BR18.1"
+    },
+    {
+      "id": "FR8.10",
+      "status": "OK",
+      "target": "BR17.9"
+    }
+  ],
+  "reverse": [
+    {
+      "id": "BR17.1",
+      "status": "N/A",
+      "target": "quality requirement NFR26"
+    },
+    {
+      "id": "BR17.18",
+      "status": "N/A",
+      "target": "quality requirement NFR30"
+    },
+    {
+      "id": "BR17.19",
+      "status": "N/A",
+      "target": "quality requirement NFR31"
+    },
+    {
+      "id": "BR20.1",
+      "status": "N/A",
+      "target": "quality requirement NFR28"
+    },
+    {
+      "id": "BR20.2",
+      "status": "N/A",
+      "target": "quality requirement NFR33"
+    },
+    {
+      "id": "BR5.6",
+      "status": "N/A",
+      "target": "rule of the first release or of U3, only named here"
+    },
+    {
+      "id": "BR8.5",
+      "status": "N/A",
+      "target": "rule of the first release or of U3, only named here"
+    },
+    {
+      "id": "BR8.7",
+      "status": "N/A",
+      "target": "rule of the first release or of U3, only named here"
+    },
+    {
+      "id": "BR8.21",
+      "status": "N/A",
+      "target": "rule of the first release or of U3, only named here"
+    },
+    {
+      "id": "BR11.5",
+      "status": "N/A",
+      "target": "rule of the first release or of U3, only named here"
+    },
+    {
+      "id": "BR13.8",
+      "status": "N/A",
+      "target": "rule of the first release or of U3, only named here"
+    },
+    {
+      "id": "BR13.15",
+      "status": "N/A",
+      "target": "rule of the first release or of U3, only named here"
+    },
+    {
+      "id": "BR13.17",
+      "status": "N/A",
+      "target": "rule of the first release or of U3, only named here"
+    },
+    {
+      "id": "BR13.20",
+      "status": "N/A",
+      "target": "rule of the first release or of U3, only named here"
+    },
+    {
+      "id": "BR16.3",
+      "status": "N/A",
+      "target": "rule of the first release or of U3, only named here"
+    },
+    {
+      "id": "BR16.4",
+      "status": "N/A",
+      "target": "rule of U3, only named here"
+    }
+  ]
+}

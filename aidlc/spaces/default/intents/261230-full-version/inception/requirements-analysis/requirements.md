@@ -59,7 +59,7 @@ The work has three parts:
 ### FR13. Notices
 
 - **FR13.1** The committee head can press "Draft a notice" on any open case, before or after the decision. [Q8]
-- **FR13.2** The AI drafts the text from the case's place, fault and state. After the decision it also gets the payer and the checked clause; before the decision the draft names no payer and no clause. It never gets the words of residents' reports or an apartment number. [Summary] [Approval]
+- **FR13.2** The AI drafts the text from the case's place, fault and state. It never gets the payer or the clause. After the decision the program adds one fixed line with the payer and the checked clause; before the decision the notice names neither. (Changed with Anton's approval of the design of part 2, 31 December 2026.) It never gets the words of residents' reports or an apartment number. [Summary] [Approval]
 - **FR13.3** The draft goes only to the committee head, headed "Draft, not sent", with the number of residents who would get it. The buttons are Send, Write my own and Discard. [Q8] [Default]
 - **FR13.4** "Write my own" replaces the whole text. A new preview follows, and the old buttons stop working. It also works when the AI is unavailable. [Q8] [Default]
 - **FR13.5** Nothing is sent before the committee head presses Send, and the text sent is exactly the text shown. [Q4] [Vision]
