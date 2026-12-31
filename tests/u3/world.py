@@ -109,9 +109,14 @@ class World(SecondWorld):
             in_background=lambda work: self.in_background(work),
             search=self.search,
             picker=self.picker,
+            **self.more_parts(),
         )
         self.service.open_work.at_start()
         self.search.refresh()
+
+    def more_parts(self):
+        """What the tests of a later unit add to the service."""
+        return {}
 
     def ask(self, text, account=ME, reading_=None, key=None):
         """Writes a question and gives the reply, or None."""

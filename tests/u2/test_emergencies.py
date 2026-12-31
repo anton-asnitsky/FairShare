@@ -175,7 +175,9 @@ def test_r13_the_repair_leaves_a_joined_emergency_case_alone(joined_world):
     for _ in range(3):
         world.timer()
     world.restart()
-    assert world.snapshot() == before
+    after = world.snapshot()
+    assert len(after.pop("ReminderDay")) == 1  # the timer has only noted that nothing is due today (BR19.4)
+    assert after == before
 
 
 def test_r13_a_second_press_names_the_case_that_it_joined(joined_world):

@@ -101,7 +101,9 @@ def press(key, value):
 
 
 def without_presses(snapshot):
-    return {**snapshot, "HandledMessage": [m for m in snapshot["HandledMessage"] if "'button'" not in m]}
+    """Also without a ClosingNotice: it is saved just before the case is closed, and counts for nothing until then."""
+    handled = [m for m in snapshot["HandledMessage"] if "'button'" not in m]
+    return {**snapshot, "HandledMessage": handled, "ClosingNotice": []}
 
 
 def after(**time):

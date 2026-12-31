@@ -1,4 +1,5 @@
-"""ConversationRouter: decides what a message means, once, and has it done (workflows 3, 7, 12 to 14, 16, 17, 19 to 21).
+"""ConversationRouter: decides what a message means, once, and has it done (workflows 3, 7, 12 to 14, 16, 17,
+19 to 21 and 29 to 31).
 
 The meaning is saved with the message key before anything else changes (BR11.2). A repeat, and the
 work after a crash, do the same again; every step looks first whether its result is already there.
@@ -18,6 +19,7 @@ from fairshare.identity import SignIn, read_address, read_code
 from fairshare.incoming_texts import IncomingTexts
 from fairshare.logs import log_failure
 from fairshare.model import (
+    ABOUT_A_NOTICE,
     CHOICES_OF_A_TEXT,
     MAX_ATTEMPTS,
     MAX_REASON,
@@ -48,6 +50,7 @@ from fairshare.model import (
     report_key,
     split_key,
 )
+from fairshare.notices import Notices
 from fairshare.outbox import About
 from fairshare.question_desk import QuestionDesk
 
@@ -68,6 +71,7 @@ AWAITED_TEXTS = {
     AwaitedKind.PRICE: Meaning.PRICE,
     AwaitedKind.REASON: Meaning.REASON,
     AwaitedKind.SHARES: Meaning.SHARES,
+    AwaitedKind.NOTICE_TEXT: Meaning.NOTICE_TEXT,
 }
 
 # A question is the last step of the press that leads to it, so with the question the press is done.
@@ -112,6 +116,7 @@ class Press:
     choice: str | None = None
     emergency: str = ""  # only for "Open a case": the key of the emergency message
     text: str = ""  # only for Question and Fault: the key of the text
+    version: int | None = None  # only for the buttons of a notice, whose number is then in `number`
 
 
 GO_ON_TIME = 25.0  # seconds in which E2 may begin another text; one text takes up to 30, and the flow waits 60
@@ -126,6 +131,7 @@ class ConversationRouter:
         sign_in: SignIn,
         texts_: IncomingTexts,
         questions: QuestionDesk,
+        notices: Notices,
         seconds: Callable[[], float] = monotonic,
     ) -> None:
         self._seconds = seconds
@@ -136,6 +142,7 @@ class ConversationRouter:
         self._cases = cases
         self._texts = texts_
         self._questions = questions
+        self._notices = notices
 
     # --- E1, E2, E3, E8 --------------------------------------------------------------------------
 
@@ -165,6 +172,8 @@ class ConversationRouter:
             return self._advance_with_next(message_key)
         if handled.meaning == Meaning.CHOICE:
             return self.advance_text(f"tg-{handled.targetNumber}")
+        if handled.meaning == Meaning.NOTICE_BUTTON:
+            return self.advance_notice(message_key)
         if handled.reportId is not None:
             return self.advance(handled.reportId)
         if handled.meaning not in (Meaning.BUTTON, Meaning.REASON):
@@ -178,10 +187,27 @@ class ConversationRouter:
         return apartment is not None, apartment
 
     def save_emergency(self, message: Message, alerted_at: datetime | None) -> None:
-        """E8. The apartment comes from the account, never from the call (BR5.6)."""
+        """E8. The apartment comes from the account, never from the call (BR5.6). If the committee head was
+        writing a notice, the text is one as well (BR17.16). The emergency is saved first; whatever is missing
+        after a stop is added when the flow sends the same message again."""
         with self._store.one_change():
+            is_notice = self._is_notice_text(message)
+            if is_notice:
+                self.finish_presses()  # a "Write my own" that did not count waits for nothing
+                is_notice = self._is_notice_text(message)
             _, apartment = self.sender(message.account)
             self._cases.emergencies.save(message.key, message.text or "", apartment, message.received_at, alerted_at)
+            if is_notice:
+                awaited = self._waiting.awaited(message.account, AwaitedKind.NOTICE_TEXT)
+                self._notices.own_text(message.key, awaited and awaited.caseId, message.text or "", has_emergency=True)
+
+    def _is_notice_text(self, message: Message) -> bool:
+        """Also when this very text was saved before, and its answer was lost."""
+        if not self._parts.identity.is_committee_head(message.account):
+            return False
+        awaited = self._waiting.awaited(message.account, AwaitedKind.NOTICE_TEXT)
+        is_awaited = awaited is not None and message.received_at <= awaited.expiresAt
+        return is_awaited or self._notices.is_known_text(message.key)
 
     # --- What a message means (BR8.10, BR8.20, now BR12.1) ---------------------------------------
 
@@ -222,11 +248,13 @@ class ConversationRouter:
         return means(Meaning.TEXT)  # a fault or a question: the reading decides (BR12.3)
 
     def _awaited_from_head(self, message: Message) -> AwaitedInput | None:
-        """The price, reason or shares that this text answers. Usually one is awaited at a time (BR8.21)."""
+        """The price, reason, shares or notice that this text answers. Usually one is awaited at a time (BR8.21)."""
         for kind in AWAITED_TEXTS:
             awaited = self._waiting.awaited(message.account, kind)
             if awaited is None or message.received_at > awaited.expiresAt:
                 continue
+            if kind == AwaitedKind.NOTICE_TEXT:  # no change of the case touches it (BR17.9)
+                return awaited
             file = self._cases.file(awaited.caseId or 0)
             if file and file.is_being_changed:
                 # The change already counts, so a text cannot touch it any more (R-11).
@@ -270,6 +298,11 @@ class ConversationRouter:
             case Meaning.BUTTON:
                 press = _read_button(message.button or "")
                 return self._finish_or_go_on(handled, self._press(handled, press and press.choice, again))
+            case Meaning.NOTICE_BUTTON:
+                press = _read_button(message.button or "")
+                return self._finish_or_go_on(handled, self._notices.press(handled, press and press.version))
+            case Meaning.NOTICE_TEXT:
+                return self._finish(handled, self._notice_text(handled, message))
             case Meaning.OPEN_EMERGENCY:
                 return self._finish(handled, self._open_emergency(handled, message))
             case Meaning.SIGN_IN_EMAIL:
@@ -553,6 +586,23 @@ class ConversationRouter:
         now = self._store.get(HandledMessage, messageKey=key)
         return now is not None and now.status == HandledStatus.FINISHED
 
+    # --- Notices (workflows 29 to 31) ------------------------------------------------------------
+
+    def _notice_text(self, handled: HandledMessage, message: Message) -> HandledResult:
+        if not self._parts.identity.is_committee_head(message.account):  # BR17.1
+            log_failure("notice", "refused: not the committee head", handled.caseId)
+            return HandledResult.REFUSED
+        return self._notices.own_text(handled.messageKey, handled.caseId, message.text or "")
+
+    def advance_notice(self, key: str, ask: bool = True) -> bool:
+        """Takes the draft that this press began as far as it can go, and then finishes the press. False if it
+        is being written right now, or if only an AI model can go on and `ask` is False."""
+        if not self._notices.advance(key, ask):
+            return False
+        with self._store.one_change():
+            self._finish_key(key)
+        return True
+
     # --- Buttons ---------------------------------------------------------------------------------
 
     def _press(self, handled: HandledMessage, choice: str | None, again: bool) -> HandledResult | None:
@@ -652,7 +702,7 @@ class ConversationRouter:
         """Ends every press that was started and not finished. Gives how many are left."""
         left = 0
         for handled in self._store.find(HandledMessage, status=HandledStatus.OPEN):
-            if handled.meaning == Meaning.BUTTON:
+            if handled.meaning in (Meaning.BUTTON, Meaning.NOTICE_BUTTON):
                 left += not attempt("finish press", handled.caseId, lambda key=handled.messageKey: self._end_press(key))
         return left
 
@@ -663,6 +713,13 @@ class ConversationRouter:
             handled = self._store.get(HandledMessage, messageKey=key)
             if handled is None or handled.status != HandledStatus.OPEN:
                 return  # finished meanwhile
+            if handled.meaning == Meaning.NOTICE_BUTTON:
+                if self._notices.has_counted(handled):
+                    self._finish_or_go_on(handled, self._notices.press(handled, None))
+                else:
+                    self._notices.undo(handled)
+                    self._finish(handled, HandledResult.NOT_SAVED)
+                return
             answers = (MessageKind.BUTTON_REFUSED, *QUESTIONS, *ENDINGS)
             has_answer = any(self._parts.outbox.is_prepared(kind, key) for kind in answers)
             file = self._cases.finish(handled.caseId or 0)
@@ -812,6 +869,8 @@ class ConversationRouter:
                 result = HandledResult.REFUSED
             elif prepared(MessageKind.ASK_REASON, key):
                 result = HandledResult.DONE
+        elif handled.meaning == Meaning.NOTICE_TEXT:
+            result = self._notices.end_text(key) or result
         elif handled.meaning == Meaning.OPEN_EMERGENCY:
             if prepared(MessageKind.BUTTON_REFUSED, key):
                 result = HandledResult.REFUSED
@@ -847,10 +906,13 @@ def _read_button(value: str) -> Press | None:
     if not match or match[1] not in list(ButtonAction):
         return None
     action, choice = ButtonAction(match[1]), match[4]
-    if action in (ButtonAction.OPEN, *CHOICES_OF_A_TEXT) or (match[3] is None) != (action is ButtonAction.CLOSE):
+    names_only_a_case = action in (ButtonAction.CLOSE, ButtonAction.NOTICE)
+    if action in (ButtonAction.OPEN, *CHOICES_OF_A_TEXT) or (match[3] is None) != names_only_a_case:
         return None
     if (choice not in CHOICES[action]) if action in CHOICES else choice is not None:
         return None
+    if action in ABOUT_A_NOTICE and match[3]:
+        return Press(action, None, int(match[2]), version=int(match[3]))
     return Press(action, int(match[2]), int(match[3]) if match[3] else None, choice)
 
 
@@ -867,7 +929,7 @@ def _button_message(message: Message, press: Press) -> HandledMessage:
         return HandledMessage(messageKey=message.key, meaning=Meaning.OPEN_EMERGENCY, receivedAt=message.received_at)
     return HandledMessage(
         messageKey=message.key,
-        meaning=Meaning.BUTTON,
+        meaning=Meaning.NOTICE_BUTTON if press.action in ABOUT_A_NOTICE else Meaning.BUTTON,
         caseId=press.case_id,
         action=press.action,
         targetNumber=press.number,

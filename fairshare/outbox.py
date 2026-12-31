@@ -17,7 +17,8 @@ NO_RESULT_AFTER = timedelta(minutes=2)
 LONGEST_WAIT = 30  # minutes
 BLOCKING_TRIES = 3  # after these, 7 minutes in all, a message no longer holds back later ones
 
-# Without an approval a resident gets nothing else (BR10.2, BR10.7, now BR13.15).
+# A resident gets nothing else (BR10.2, BR10.7, BR13.15, now BR18.7). The last two are not free: the closing
+# message goes out with the press of Close, and a notice only after Send (BR17.11).
 RESIDENT_KINDS = {
     MessageKind.ASK_PLACE,
     MessageKind.NOT_REGISTERED,
@@ -30,6 +31,8 @@ RESIDENT_KINDS = {
     MessageKind.ANSWER,
     MessageKind.QUESTION_REFUSED,
     MessageKind.QUESTION_LIMIT,
+    MessageKind.CLOSING,
+    MessageKind.NOTICE,
 }
 
 
@@ -108,11 +111,13 @@ class Outbox:
             self._store.update(replace(message, text=""))
 
     def collect(self) -> Sequence[OutgoingMessage]:
-        """The next message to send, the oldest one whose chat is free (E5).
+        """The next message to send, the oldest one whose chat is free (E5). Notices come after all others,
+        because they are many at once and nobody waits for them (BR17.18).
 
         While a message is on its way, later ones for the same chat wait. They also wait for the
         next try of an older one, but only a few times, so one bad message cannot block a chat for
-        good. The flow asks again after every round, so they follow in their order.
+        good. A notice that waits for its next try holds back nothing. The flow asks again after
+        every round, so they follow in their order.
         """
         with self._store.one_change():
             now = self._clock.now()
@@ -121,6 +126,7 @@ class Outbox:
                 for message in map(self._to_present_chat, self._store.find(OutgoingMessage))
                 if message is not None and message.status in (DeliveryStatus.WAITING, DeliveryStatus.HANDED_OVER)
             ]
+            waiting.sort(key=lambda message: message.kind == MessageKind.NOTICE)  # keeps the order otherwise
             busy = {
                 m.recipientChat for m in waiting if m.status == DeliveryStatus.HANDED_OVER and m.nextAttemptAt > now
             }
@@ -131,7 +137,7 @@ class Outbox:
                 if message.recipientChat in busy:
                     continue
                 if message.nextAttemptAt > now:  # it failed, and waits for its next try
-                    if message.attempts <= BLOCKING_TRIES:
+                    if message.attempts <= BLOCKING_TRIES and message.kind != MessageKind.NOTICE:
                         busy.add(message.recipientChat)
                     continue
                 busy.add(message.recipientChat)
@@ -173,9 +179,12 @@ class Outbox:
             self._store.update(changed)
 
     def report_failures(self, head_chat: str | None) -> None:
-        """Tells the committee head once about each case message that a resident cannot get."""
+        """Tells the committee head once about each case message that a resident cannot get. The failed copies
+        of a notice are counted in its summary instead (BR17.13)."""
         with self._store.one_change():
             for message in self._store.find(OutgoingMessage, status=DeliveryStatus.FAILED):
+                if message.kind == MessageKind.NOTICE:
+                    continue
                 if message.audience == Audience.RESIDENT and message.caseId is not None:
                     about = About(message.messageId, message.caseId, message.proposalId)
                     text = texts.delivery_problem(message.caseId)

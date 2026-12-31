@@ -186,6 +186,7 @@ def create_app(service: Service, secret: str) -> FastAPI:
     def delivery(body: DeliveryBody) -> dict[str, str]:  # E6
         service.outbox.report_delivery(body.id, body.outcome)
         service.outbox.report_failures(service.identity.committee_head_chat)
+        service.open_work.after_delivery()
         return {"result": "done"}
 
     @app.post("/emergency")
@@ -263,6 +264,7 @@ def main() -> int:
                 mailer=open_mailer(settings.google),
                 search=search,
                 picker=assistant,
+                writer=assistant,
             )
             service.open_work.at_start()
             search.refresh_in_background()  # calls are accepted before the index is ready (BR14.3)

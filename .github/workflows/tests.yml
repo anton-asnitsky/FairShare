@@ -41,7 +41,7 @@ jobs:
       - name: The finished files are up to date
         run: node flows/build.mjs --check
       - name: Flow and script tests
-        run: node --test "flows/tests/u1/*.test.mjs" "flows/tests/u2/*.test.mjs" "flows/tests/u3/*.test.mjs" "scripts/tests/*.test.mjs"
+        run: node --test "flows/tests/u1/*.test.mjs" "flows/tests/u2/*.test.mjs" "flows/tests/u3/*.test.mjs" "flows/tests/u4/*.test.mjs" "scripts/tests/*.test.mjs"
 
   secrets:
     name: No secret and no private data

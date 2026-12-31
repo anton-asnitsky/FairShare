@@ -192,7 +192,7 @@ class World:
         volatile = {
             "openedAt", "closedAt", "receivedAt", "answerReceivedAt", "handledAt", "occurredAt", "askedAt",
             "expiresAt", "nextAttemptAt", "createdAt", "deliveredAt", "readAttempts", "answerAttempts", "attempts",
-            "sortAttempts",
+            "sortAttempts", "dueAt", "finishedAt", "sentAt", "summaryAt", "doneAt",
         }  # fmt: skip
         found = defaultdict(list)
         for entity in ENTITIES:

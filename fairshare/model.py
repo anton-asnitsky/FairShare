@@ -16,7 +16,7 @@ SCHEMA_VERSION = 2  # 1 was piece 1; the data of the two is never mixed
 MAX_PRICE = 999_999_999  # agorot
 MAX_REASON = 500  # characters (BR8.16)
 MAX_BUTTONS = 12  # in one message (E5)
-MAX_ATTEMPTS = 3  # of an AI model for one text (BR12.11)
+MAX_ATTEMPTS = 3  # of an AI model for one text (BR12.11), or for one draft of a notice (BR17.7)
 
 
 class InvalidRecord(ValueError):
@@ -149,6 +149,9 @@ class EventAction(StrEnum):
     CONFIRMED = "confirmed"
     CLOSED = "closed"
     JOINED = "joined"
+    NOTICE_SENT = "noticeSent"  # these three are no new state of the case (BR16.4)
+    NOTICE_DISCARDED = "noticeDiscarded"
+    CLOSING_SENT = "closingSent"
 
 
 class ActorRole(StrEnum):
@@ -162,6 +165,7 @@ class AwaitedKind(StrEnum):
     PRICE = "price"
     REASON = "reason"
     SHARES = "shares"
+    NOTICE_TEXT = "noticeText"
 
 
 class DraftKind(StrEnum):
@@ -183,6 +187,8 @@ class Meaning(StrEnum):
     OPEN_EMERGENCY = "openEmergency"
     TEXT = "text"  # a new text; REPORT and PLACE_ANSWER stay readable, but are no longer written
     CHOICE = "choice"  # Question or Fault was pressed
+    NOTICE_BUTTON = "noticeButton"  # not a press about a case, so it ends no change of one
+    NOTICE_TEXT = "noticeText"
 
 
 class TextStatus(StrEnum):
@@ -254,6 +260,36 @@ class ButtonAction(StrEnum):
     OPEN = "open"  # its target is an emergency, not a case
     QUESTION = "question"  # these two are for residents; their target is a text
     FAULT = "fault"
+    NOTICE = "notice"  # its target is a case; that of the next three is a version of a notice
+    SEND_NOTICE = "sendnotice"
+    OWN_NOTICE = "ownnotice"
+    DROP_NOTICE = "dropnotice"
+
+
+class NoticeSource(StrEnum):
+    AI = "ai"
+    OWN = "own"
+
+
+class NoticeStatus(StrEnum):
+    DRAFTING = "drafting"
+    NO_DRAFT = "noDraft"
+    UNSENT = "unsent"
+    SENDING = "sending"
+    FINISHED = "finished"
+    REPLACED = "replaced"
+    DISCARDED = "discarded"
+    ENDED = "ended"
+
+
+class NoticeWarning(StrEnum):
+    APARTMENT_NUMBER = "apartmentNumber"
+    EMERGENCY_WORD = "emergencyWord"
+
+
+class ReminderResult(StrEnum):
+    SENT = "sent"
+    NOTHING_DUE = "nothingDue"
 
 
 class MessageKind(StrEnum):
@@ -288,6 +324,12 @@ class MessageKind(StrEnum):
     QUESTION_REFUSED = "questionRefused"
     QUESTION_LIMIT = "questionLimit"
     AI_PROBLEM = "aiProblem"
+    NOTICE = "notice"  # this one and the next go to residents
+    CLOSING = "closing"
+    NOTICE_PREVIEW = "noticePreview"
+    NOTICE_REPLY = "noticeReply"
+    NOTICE_SUMMARY = "noticeSummary"
+    REMINDER = "reminder"
 
 
 class Audience(StrEnum):
@@ -312,6 +354,23 @@ class CodeStatus(StrEnum):
 # The buttons of a resident on an unsure text (BR12.5), and the messages about texts and questions.
 CHOICES_OF_A_TEXT = (ButtonAction.QUESTION, ButtonAction.FAULT)
 ABOUT_A_TEXT = (MessageKind.CHOOSE_KIND, MessageKind.ANSWER, MessageKind.QUESTION_REFUSED, MessageKind.QUESTION_LIMIT)
+# The buttons of the committee head about notices.
+ABOUT_A_NOTICE = (ButtonAction.NOTICE, ButtonAction.SEND_NOTICE, ButtonAction.OWN_NOTICE, ButtonAction.DROP_NOTICE)
+
+# Every step of a version of a notice. A step never goes back.
+NOTICE_STEPS = {
+    NoticeStatus.DRAFTING: (NoticeStatus.UNSENT, NoticeStatus.NO_DRAFT, NoticeStatus.ENDED),
+    NoticeStatus.NO_DRAFT: (NoticeStatus.REPLACED, NoticeStatus.DISCARDED, NoticeStatus.ENDED),
+    NoticeStatus.UNSENT: (
+        NoticeStatus.SENDING,
+        NoticeStatus.REPLACED,
+        NoticeStatus.DISCARDED,
+        NoticeStatus.ENDED,
+    ),
+    NoticeStatus.SENDING: (NoticeStatus.FINISHED,),
+}
+# A version that nobody has sent, and that can still become one that is sent (BR17.3).
+NOT_SENT = (NoticeStatus.DRAFTING, NoticeStatus.NO_DRAFT, NoticeStatus.UNSENT)
 
 
 # --- Columns -------------------------------------------------------------------------------------
@@ -587,12 +646,16 @@ class HandledMessage(Record):
 
     def check(self) -> None:
         self.need_with("reportId", self.meaning in (Meaning.REPORT, Meaning.PLACE_ANSWER))
-        about_a_case = (Meaning.PRICE, Meaning.BUTTON, Meaning.REASON, Meaning.SHARES)
-        self.need_with("caseId", self.meaning in about_a_case)
-        self.need_with("action", self.meaning in (Meaning.BUTTON, Meaning.CHOICE))
+        about_a_case = (Meaning.PRICE, Meaning.BUTTON, Meaning.REASON, Meaning.SHARES, Meaning.NOTICE_TEXT)
+        about_a_notice = self.meaning == Meaning.NOTICE_BUTTON
+        drafts = about_a_notice and self.action == ButtonAction.NOTICE  # the only one of them that names a case
+        self.need_with("caseId", self.meaning in about_a_case or drafts)
+        self.need_with("action", self.meaning in (Meaning.BUTTON, Meaning.CHOICE) or about_a_notice)
         if self.action is not None:
             self.need((self.action in CHOICES_OF_A_TEXT) == (self.meaning == Meaning.CHOICE), "action does not fit")
+            self.need((self.action in ABOUT_A_NOTICE) == about_a_notice, "action does not fit")
         with_target = self.meaning == Meaning.BUTTON and self.action != ButtonAction.CLOSE
+        with_target = with_target or (about_a_notice and not drafts)  # the number of the notice
         self.need_with("targetNumber", with_target or self.meaning == Meaning.CHOICE)
         self.need_with("result", self.status == HandledStatus.FINISHED)
         self.need_with("handledAt", self.status == HandledStatus.FINISHED)
@@ -835,6 +898,68 @@ class CaseEvent(Record):
     occurredAt: datetime = a_moment()
 
 
+@entity(PRIVATE, key=("caseId",))
+class ClosingNotice(Record):
+    """That the closing message of a case is due (BR18.1). It counts only when the case is closed. A closed
+    case without one was closed before there was such a message, and stays silent (BR18.4)."""
+
+    caseId: int = a_number(min=1)
+    dueAt: datetime = a_moment()
+    finishedAt: datetime | None = a_moment(optional=True)
+
+
+# --- Notices and the reminder (Notices, DailyReminder) -------------------------------------------
+
+
+@entity(PRIVATE, key=("noticeId", "version"), unique=("originKey", "endKey"))
+class Notice(Record):
+    """One version of a message to all signed-in residents. Nothing is sent before `sending` (BR17.11)."""
+
+    noticeId: int = a_number(min=1)
+    version: int = a_number(min=1)
+    caseId: int = a_number(min=1)
+    source: str = a_choice(NoticeSource)
+    originKey: str = a_text()  # the press or the text that made this version
+    text: str | None = a_long_text(optional=True)  # the whole message, as residents get it
+    basis: str = a_text()  # the proposal of the case, and whether it was decided
+    status: str = a_choice(NoticeStatus, default=NoticeStatus.DRAFTING)
+    warnings: tuple[str, ...] | None = a_list(optional=True)
+    attempts: int = a_number(default=0, min=0, max=MAX_ATTEMPTS)
+    recipients: tuple[str, ...] | None = a_list(optional=True)
+    createdAt: datetime = a_moment()
+    endKey: str | None = a_text(optional=True)  # the press of Send or Discard that counted
+    sentAt: datetime | None = a_moment(optional=True)
+    summaryAt: datetime | None = a_moment(optional=True)
+
+    def check(self) -> None:
+        by_ai, sent = self.source == NoticeSource.AI, self.status in (NoticeStatus.SENDING, NoticeStatus.FINISHED)
+        waits = self.status in (NoticeStatus.DRAFTING, NoticeStatus.NO_DRAFT)
+        self.need(not waits or (by_ai and self.text is None), "a version without a draft has a text")
+        self.need(bool(self.text) or waits or (by_ai and not sent and self.status != NoticeStatus.UNSENT), "no text")
+        self.need(all(w in list(NoticeWarning) for w in self.warnings or ()), "warnings has a wrong entry")
+        self.need(not (by_ai and self.warnings), "a warning about a draft of the AI")
+        self.need(all(isinstance(who, str) for who in self.recipients or ()), "recipients has a wrong entry")
+        self.need(bool(self.recipients) == sent, "recipients is missing or not expected")
+        self.need_with("sentAt", sent)
+        self.need_with("endKey", sent or self.status == NoticeStatus.DISCARDED)
+        self.need_with("summaryAt", self.status == NoticeStatus.FINISHED)
+
+    def moved(self, status: NoticeStatus, **changes: Any) -> Notice:
+        """The version one step further. After Send its text, recipients and time never change."""
+        self.need(status in NOTICE_STEPS.get(NoticeStatus(self.status), ()), "status cannot go back")
+        self.need(status != NoticeStatus.FINISHED or set(changes) == {"summaryAt"}, "a sent notice cannot change")
+        return dataclasses.replace(self, status=status, **changes)
+
+
+@entity(PRIVATE, key=("day",))
+class ReminderDay(Record):
+    """That the reminder of one day is done (BR19.4)."""
+
+    day: date = a_day()  # in Israel
+    result: str = a_choice(ReminderResult)
+    doneAt: datetime = a_moment()
+
+
 # --- Messages (Outbox) ---------------------------------------------------------------------------
 
 
@@ -877,10 +1002,11 @@ class ServiceInfo(Record):
 
 ENTITIES: tuple[type[Record], ...] = (
     Apartment, Document, Clause, Rule, Resident, TelegramLink, SignInCode, AwaitedInput, HandledMessage,
-    IncomingText, Question, Report, Emergency, Case, Proposal, Draft, Split, Charge, CaseEvent, OutgoingMessage,
+    IncomingText, Question, Report, Emergency, Case, Proposal, Draft, Split, Charge, CaseEvent, ClosingNotice, Notice,
+    ReminderDay, OutgoingMessage,
 )  # fmt: skip
-# Tables that are newer than some backups. They start empty when they are missing there (BR16.3).
-MAY_BE_MISSING = (IncomingText, Question)
+# Tables that are newer than some backups. They start empty when they are missing there (BR20.1, before BR16.3).
+MAY_BE_MISSING = (IncomingText, Question, Notice, ClosingNotice, ReminderDay)
 
 
 @cache

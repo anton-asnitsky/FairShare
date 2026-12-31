@@ -1,4 +1,5 @@
-"""Finishing open work: at the start and with every timer call (workflow 9, BR11.4)."""
+"""Finishing open work: at the start and with every timer call (workflow 9, BR11.4). The
+timer also looks if the daily reminder is due (workflow 33)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -7,8 +8,10 @@ from time import monotonic
 
 from fairshare.case_manager import CaseFile, CaseManager, NextStep, Parts, needs_payer, next_step
 from fairshare.conversation_router import ConversationRouter, attempt
+from fairshare.daily_reminder import DailyReminder
 from fairshare.incoming_texts import IncomingTexts
 from fairshare.model import (
+    NOT_SENT,
     AwaitedInput,
     AwaitedKind,
     Case,
@@ -18,17 +21,21 @@ from fairshare.model import (
     HandledStatus,
     IncomingText,
     Meaning,
+    Notice,
+    NoticeStatus,
     Report,
     Split,
     SplitStatus,
     TextRoute,
     TextStatus,
 )
+from fairshare.notices import Notices
 from fairshare.record_store import DamagedData
 
 LEFT_ALONE = timedelta(minutes=1)  # newer work may still be under way
 GRACE = timedelta(minutes=2)  # a text sent in time may arrive late (BR4.4)
 FINAL = (CaseState.CLOSED, CaseState.REJECTED, CaseState.JOINED)
+PRESSES = (Meaning.BUTTON, Meaning.NOTICE_BUTTON)  # they end in a way of their own
 ASK_TIME = 15.0  # seconds in which another item may begin after a failed one; one takes up to 30, the flow waits 50
 
 
@@ -49,6 +56,8 @@ class OpenWork:
         cases: CaseManager,
         router: ConversationRouter,
         incoming: IncomingTexts,
+        notices: Notices,
+        reminder: DailyReminder,
         refresh_search: Callable[[], None] | None = None,
         seconds: Callable[[], float] = monotonic,
     ) -> None:
@@ -59,6 +68,8 @@ class OpenWork:
         self._cases = cases
         self._router = router
         self._incoming = incoming
+        self._notices = notices
+        self._reminder = reminder
         self._refresh_search = refresh_search
         self._started_at = parts.clock.now()
         self._complete: set[int] = set()  # final cases in which nothing was missing; only this process writes
@@ -72,6 +83,7 @@ class OpenWork:
         if self._refresh_search:  # it looks whether the clauses have changed, and never waits for the local model
             attempt("build index", None, self._refresh_search)
         finished = self._run(at_start=False)
+        attempt("reminder", None, self._reminder.check)  # before the AI model, which can take long (NFR30)
         return finished + self._ask_a_model(), self._count_left()
 
     def _ask_a_model(self) -> int:
@@ -91,14 +103,20 @@ class OpenWork:
         return finished
 
     def _items(self) -> list[Item]:
-        """First the texts, then the cases that wait for a payer. Each list is read by itself."""
+        """First the texts, then the drafts of notices, then the cases that wait for a payer. Each list is
+        read by itself."""
         items: list[Item] = []
         attempt("find open texts", None, lambda: items.extend(map(self._text_item, self._texts_to_ask())))
+        attempt("find open notices", None, lambda: items.extend(map(self._notice_item, self._notices_to_draft())))
         attempt("find open cases", None, lambda: items.extend(map(self._case_item, self._to_advance())))
         return items
 
     def _text_item(self, key: str) -> Item:
         return Item(key, "finish text", None, lambda: self._router.advance_text(key))
+
+    def _notice_item(self, notice: Notice) -> Item:
+        key = notice.originKey
+        return Item(key, "draft notice", notice.caseId, lambda: self._router.advance_notice(key))
 
     def _case_item(self, case_id: int) -> Item:
         return Item(case_id, "find payer", case_id, lambda: self._cases.progress.advance(case_id))
@@ -112,6 +130,7 @@ class OpenWork:
             self._messages,
             self._texts,
             self._waitings,
+            self._unfinished_notices,
             self._drafts,
             self._reports,
             self._failed_deliveries,
@@ -171,7 +190,7 @@ class OpenWork:
         finished = 0
         limit = self._parts.clock.now() - LEFT_ALONE
         for handled in self._store.find(HandledMessage, status=HandledStatus.OPEN):
-            if handled.receivedAt <= limit and handled.meaning != Meaning.BUTTON:
+            if handled.receivedAt <= limit and handled.meaning not in PRESSES:
                 finished += self._try("finish message", handled.caseId, lambda h=handled: self._finish_message(h))
         return finished + self._count("finish presses", None, self._router.finish_presses)
 
@@ -199,7 +218,11 @@ class OpenWork:
         finished = 0
         for awaited in self._store.find(AwaitedInput):
             is_over = may_close and now > awaited.expiresAt + GRACE
-            ends = {AwaitedKind.PRICE: self._end_price, AwaitedKind.PLACE: self._end_place}
+            ends = {
+                AwaitedKind.PRICE: self._end_price,
+                AwaitedKind.PLACE: self._end_place,
+                AwaitedKind.NOTICE_TEXT: self._end_notice_text,
+            }
             end = ends.get(AwaitedKind(awaited.kind), self._end_change)
             finished += self._try("end waiting", awaited.caseId, lambda end=end, a=awaited, over=is_over: end(a, over))
         return finished
@@ -214,6 +237,27 @@ class OpenWork:
             self._store.remove(awaited)
         elif is_over:
             self._parts.waiting.end_change(case_id)
+
+    def _end_notice_text(self, awaited: AwaitedInput, is_over: bool) -> None:
+        """It ends without a message, and the notice stays as it is. Until its time is over it goes on, also
+        after Send, so that a late text is not taken for a report (BR17.9)."""
+        if is_over and self._is_there(awaited):
+            self._store.remove(awaited)
+
+    def _unfinished_notices(self, at_start: bool) -> int:
+        """Previews, copies, history lines and summaries that are missing. A draft waits for its turn below."""
+        finished = 0
+        for notice in self._store.find(Notice):
+            if notice.status in (*NOT_SENT, NoticeStatus.SENDING):
+                about = notice.noticeId, notice.version
+                finished += self._try("finish notice", notice.caseId, lambda a=about: self._notices.complete(*a))
+        return finished
+
+    def after_delivery(self) -> None:
+        """E6: a summary may be due now (BR17.13)."""
+        for notice in self._store.find(Notice, status=NoticeStatus.SENDING):
+            about = notice.noticeId, notice.version
+            self._try("finish notice", notice.caseId, lambda a=about: self._notices.sum_up(*a))
 
     def _drafts(self, at_start: bool) -> int:
         """Changes that were begun and left, or that their case no longer allows (BR8.15)."""
@@ -281,6 +325,12 @@ class OpenWork:
 
     def _if_its_turn(self, text: IncomingText) -> list[str]:
         return [] if self._incoming.waits_for_earlier(text) else [text.messageKey]
+
+    def _notices_to_draft(self) -> list[Notice]:
+        """Drafts whose own call was cut off, the oldest first. New ones are being written by it."""
+        limit = max(self._parts.clock.now() - LEFT_ALONE, self._started_at)
+        found = self._store.find(Notice, status=NoticeStatus.DRAFTING)
+        return [n for n in found if n.createdAt <= limit and not self._notices.is_busy(n.originKey)]
 
     def _to_advance(self) -> list[int]:
         """Cases that wait for the AI model to find the payer, oldest first (workflow 9). The timer

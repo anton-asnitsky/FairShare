@@ -78,7 +78,8 @@ def test_the_fields_and_answers_are_those_of_the_design(world):
             {"label": "Approve", "value": "approve:1:1"},
             {"label": "Correct", "value": "correct:1:1"},
             {"label": "Reject", "value": "reject:1:1"},
-        ]
+        ],
+        [{"label": "Draft a notice", "value": "notice:1"}],  # BR17.2
     ]
     delivered = {"id": message["id"], "outcome": "delivered"}
     assert flow.post("/delivery", json=delivered).json() == {"result": "done"}

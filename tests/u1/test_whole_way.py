@@ -158,7 +158,7 @@ def test_ac1_from_report_to_charges_with_a_hard_stop(service):
     assert [case.state for case in service.tables.find(Case)] == ["closed"]
     assert [split.status for split in service.tables.find(Split)] == ["confirmed"]
     history = sorted(event.action for event in service.tables.find(CaseEvent))
-    assert history == ["approved", "closed", "confirmed", "priced", "proposed", "reported"]
+    assert history == ["approved", "closed", "closingSent", "confirmed", "priced", "proposed", "reported"]
     assert len(service.tables.find(Report)) == 1
 
     assert service.slowest < 5  # NFR12, the part of the service; the flows wait 8 seconds at most
@@ -168,8 +168,8 @@ def test_ac1_from_report_to_charges_with_a_hard_stop(service):
         for message in messages:
             sent.append(message)
             service.call("POST", "/delivery", {"id": message["id"], "outcome": "delivered"})
-    decisions = [message for message in sent if message["chat"] == ME]
-    assert len(decisions) == 1 and "Your share: ₪350.00" in decisions[0]["text"]
+    decision, closing = [message["text"] for message in sent if message["chat"] == ME]
+    assert "Your share: ₪350.00" in decision and "Case 1 is closed" in closing  # BR18.1
 
     # BR11.8, NFR4: everything that the process wrote, also while it failed.
     refused = httpx.post(URL + "/submit", json={"text": TEXT}, headers={"X-FairShare-Secret": "wrong"}, timeout=5)

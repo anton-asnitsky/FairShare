@@ -20,6 +20,7 @@ from fairshare.model import (
     CaseState,
     Emergency,
     Fault,
+    NoticeWarning,
     Payer,
     Place,
     Proposal,
@@ -266,22 +267,33 @@ def own_case(
         return f"{start} Waiting for the price."
     if decided is None:
         return f"{start} Waiting for a decision."
-    is_own = decided.payer == Payer.PRIVATE_OWNER and decided.responsibleApartment == apartment
-    if decided.payer == Payer.SHARED:
-        payer_ = f"the cost is shared by {'all apartments' if all_take_part else 'the apartments that take part'}"
-        end = f" Your share: {format_money(share)}." if share is not None else ""
-    elif decided.payer == Payer.COVERED:
-        payer_, end = "covered by a contract or warranty", " No share is charged."
-    elif is_own:
-        payer_, end = "paid by you", ""
-    else:
-        payer_ = "paid by the owner of the apartment where the fault started"
-        end = " No share is charged to the others."
     state = "Closed" if case.state == CaseState.CLOSED else "Decided"
     if decided.source == ProposalSource.NONE:
         state = "Closed. Decided by the committee" if state == "Closed" else "Decided by the committee"
-    source = f" ({citation.label_with_version})" if citation else ""
-    return f"{start} {state}: {payer_}{source}.{end}"
+    end = _own_part(decided, share, apartment)
+    return f"{start} {state}: {_who_pays(decided, citation, all_take_part, apartment)}{end and f' {end}'}"
+
+
+def _who_pays(decided: Proposal, citation: Citation | None, all_take_part: bool, apartment: int | None) -> str:
+    """The payer and the clause (BR13.8). Without an apartment it is for everyone, and names nobody's (BR17.5)."""
+    if decided.payer == Payer.SHARED:
+        payer_ = f"the cost is shared by {'all apartments' if all_take_part else 'the apartments that take part'}"
+    elif decided.payer == Payer.COVERED:
+        payer_ = "covered by a contract or warranty"
+    elif apartment is not None and decided.responsibleApartment == apartment:
+        payer_ = "paid by you"
+    else:
+        payer_ = "paid by the owner of the apartment where the fault started"
+    return f"{payer_}{f' ({citation.label_with_version})' if citation else ''}."
+
+
+def _own_part(decided: Proposal, share: int | None, apartment: int) -> str:
+    """What the decision means for the reader's own apartment (BR13.8)."""
+    if decided.payer == Payer.SHARED:
+        return f"Your share: {format_money(share)}." if share is not None else ""
+    if decided.payer == Payer.COVERED:
+        return "No share is charged."
+    return "" if decided.responsibleApartment == apartment else "No share is charged to the others."
 
 
 def _own_place(case: Case, apartment: int) -> str:
@@ -421,7 +433,40 @@ def decision(
     return _to(Audience.RESIDENT, *lines)
 
 
+def closing(
+    case: Case, decided: Proposal, citation: Citation | None, share: int | None, all_take_part: bool, apartment: int
+) -> str:
+    """BR18.3, in the words of BR13.8. It does not say that anything is repaired."""
+    label = "Decided by the committee" if decided.source == ProposalSource.NONE else "Decided"
+    lines = [
+        f"Case {case.caseId} is closed: {_own_place(case, apartment)}, {words(case.fault)}.",
+        f"{label}: {_who_pays(decided, citation, all_take_part, apartment)}",
+    ]
+    own_part = _own_part(decided, share, apartment)
+    return _to(Audience.RESIDENT, *lines, *([own_part] if own_part else []))
+
+
+# Notices (BR17.5, BR17.9). What is made here is saved, and residents get exactly that.
+
+
+def notice(words_: str, decision_line: str | None = None) -> str:
+    """The whole message to residents: two fixed lines, the words, and who pays if that is decided."""
+    lines = ["Notice from the building committee", words_, *([decision_line] if decision_line else [])]
+    return _to(Audience.RESIDENT, *lines)
+
+
+def notice_decision(decided: Proposal, citation: Citation | None, all_take_part: bool) -> str:
+    """One line for everyone, without a share and without an apartment (BR17.5)."""
+    label = "Decided by the committee" if decided.source == ProposalSource.NONE else "Decision"
+    return f"{label}: {_who_pays(decided, citation, all_take_part, None)}"
+
+
 # --- To the committee head -----------------------------------------------------------------------
+
+
+def _draft_notice(case_id: int) -> tuple[tuple[str, str], ...]:
+    """The button on every message about an open case (BR17.2). It names only the case."""
+    return (button("Draft a notice", ButtonAction.NOTICE, case_id),)
 
 
 def proposal_message(
@@ -440,7 +485,7 @@ def proposal_message(
     ]
     if proposal.payer != Payer.UNCLEAR:  # BR8.2, now BR8.13
         buttons.insert(0, button("Approve", ButtonAction.APPROVE, case.caseId, number))
-    return text, (tuple(buttons),)
+    return text, (tuple(buttons), _draft_notice(case.caseId))
 
 
 def _reported(origin: Report | Emergency) -> list[tuple[str, str]]:
@@ -540,7 +585,7 @@ def waiting_for_price(case_id: int, number: int) -> tuple[str, Buttons]:
         button("Correct", ButtonAction.CORRECT, case_id, number),
         button("Reject", ButtonAction.REJECT, case_id, number),
     )
-    return text, (buttons,)
+    return text, (buttons, _draft_notice(case_id))
 
 
 def show_shares(split: Split, by_hand: Collection[int] = ()) -> tuple[str, Buttons]:
@@ -750,8 +795,13 @@ def case_decided(case_id: int, proposal: Proposal, split: Split | None) -> tuple
         result = f"The owner of apartment {proposal.responsibleApartment} is responsible. Nothing is charged."
     else:
         result = "It is covered by a contract or warranty. Nothing is charged."
-    text = _to(Audience.COMMITTEE_HEAD, f"Case {case_id} is decided.", result, "Close it when everything is done.")
-    return text, ((button("Close", ButtonAction.CLOSE, case_id),),)
+    text = _to(
+        Audience.COMMITTEE_HEAD,
+        f"Case {case_id} is decided.",
+        result,
+        "Close it when everything is done. Everyone who reported it then gets a message.",  # BR18.6
+    )
+    return text, ((button("Close", ButtonAction.CLOSE, case_id),), _draft_notice(case_id))
 
 
 def case_rejected(case_id: int) -> str:
@@ -848,3 +898,136 @@ def charge_problem(case_id: int) -> str:
         f"Case {case_id} needs checking: a saved charge differs from the shares that you confirmed.",
         "The confirmation has stopped and does not count.",
     )
+
+
+# --- Notices (workflows 29 to 31) ----------------------------------------------------------------
+
+NOTICE_WARNINGS = {  # BR17.15
+    NoticeWarning.APARTMENT_NUMBER: "This text names an apartment. Everyone will read it.",
+    NoticeWarning.EMERGENCY_WORD: "This text has an emergency word. Send it only if everyone should read it.",
+}
+
+
+def _residents(count: int) -> str:
+    return "1 resident" if count == 1 else f"{count} residents"
+
+
+def notice_preview(
+    case_id: int, notice_id: int, version: int, text: str, count: int, by_ai: bool, warnings: Collection[str]
+) -> tuple[str, Buttons]:
+    """BR17.8. Below the empty line stands exactly what residents would get."""
+    lines = [f"Case {case_id}: draft, not sent. {_residents(count)} would get it."]
+    if by_ai:
+        lines.append("Written by the AI. Please check it.")
+    lines += [NOTICE_WARNINGS[NoticeWarning(warning)] for warning in warnings]
+    send = button("Send", ButtonAction.SEND_NOTICE, notice_id, version)
+    return _to(Audience.COMMITTEE_HEAD, *lines, "", text), ((send, *_other_buttons(notice_id, version)),)
+
+
+def no_draft(case_id: int, notice_id: int, version: int) -> tuple[str, Buttons]:
+    text = _to(Audience.COMMITTEE_HEAD, f"Case {case_id}: there is no draft. You can write your own text.")
+    return text, (_other_buttons(notice_id, version),)
+
+
+def _other_buttons(notice_id: int, version: int) -> tuple[tuple[str, str], ...]:
+    return (
+        button("Write my own", ButtonAction.OWN_NOTICE, notice_id, version),
+        button("Discard", ButtonAction.DROP_NOTICE, notice_id, version),
+    )
+
+
+def being_written(case_id: int) -> str:
+    return _to(Audience.COMMITTEE_HEAD, f"Case {case_id}: the draft is being written. You get it in a moment.")
+
+
+def ask_notice(case_id: int) -> str:
+    return _to(
+        Audience.COMMITTEE_HEAD,
+        f"Case {case_id}: please type the whole notice, up to 3,000 characters. "
+        "Your next text within 30 minutes is the notice.",
+    )
+
+
+def notice_too_long(length: int, limit: int) -> str:
+    return _to(
+        Audience.COMMITTEE_HEAD,
+        f"This text has {length:,} characters. A notice can have at most {limit:,}. I am still waiting for the text.",
+    )
+
+
+def notice_text_unused(was_sent: bool, is_emergency: bool) -> str:
+    first = "This notice was already sent." if was_sent else "This notice can no longer be sent."
+    last = "The emergency was saved." if is_emergency else "To report a fault, please send it again."
+    return _to(Audience.COMMITTEE_HEAD, f"{first} Your text was not used as a notice. {last}")
+
+
+def notice_on_its_way(case_id: int, count: int) -> str:
+    return _to(
+        Audience.COMMITTEE_HEAD,
+        f"Case {case_id}: the notice goes out to {_residents(count)} now. A summary follows.",
+    )
+
+
+def notice_discarded(case_id: int) -> str:
+    return _to(Audience.COMMITTEE_HEAD, f"Case {case_id}: the notice is discarded. Nobody gets it.")
+
+
+def notice_over() -> str:
+    return _to(Audience.COMMITTEE_HEAD, "This notice can no longer be changed or sent.")
+
+
+def notice_outdated(case_id: int) -> tuple[str, Buttons]:
+    text = _to(Audience.COMMITTEE_HEAD, f"Case {case_id}: this notice was not sent. The case has changed, draft again.")
+    return text, (_draft_notice(case_id),)
+
+
+def nobody_signed_in(case_id: int) -> str:
+    return _to(
+        Audience.COMMITTEE_HEAD,
+        f"Case {case_id}: this notice was not sent, because no resident is signed in. It stays as it is.",
+    )
+
+
+def notice_summary(case_id: int, delivered: int, failed: int, trying: int) -> str:
+    """BR17.13."""
+    parts = [
+        f"Case {case_id}: the notice was delivered to {_residents(delivered)}.",
+        f"{failed} could not be reached.",
+    ]
+    if trying:
+        parts.append(f"{trying} {'is' if trying == 1 else 'are'} still being tried.")
+    return _to(Audience.COMMITTEE_HEAD, " ".join(parts))
+
+
+def notice_history(count: int) -> str:
+    """For the history of the case, not for a message (BR17.19)."""
+    return f"To {_residents(count)}"
+
+
+# --- The daily reminder (workflow 33) ------------------------------------------------------------
+
+
+def _days(count: int) -> str:
+    return "1 day" if count == 1 else f"{count} days"
+
+
+def _waiting_line(case: Case, days: int) -> str:
+    start = f"Case {case.caseId}: {place(case.place, case.placeApartment)}, {words(case.fault)}."
+    if case.state == CaseState.DECIDED:
+        return f"{start} Decided {_days(days)} ago."
+    what = "a price" if case.state == CaseState.WAITING_FOR_PRICE else "a decision"
+    return f"{start} Waits for {what}, {_days(days)}."
+
+
+def reminder(
+    waiting: Sequence[tuple[Case, int]], decided: Sequence[tuple[Case, int]], shown: int, for_notices: Sequence[int]
+) -> tuple[str, Buttons]:
+    """Two groups, each with the longest waiting first (BR19.3), and a button for some cases (BR19.5)."""
+    lines = ["Good morning. These cases wait for you."]
+    for title, group in (("Waiting for a decision or a price:", waiting), ("Decided, but not closed:", decided)):
+        if group:
+            lines += [title, *(_waiting_line(case, days) for case, days in group[:shown])]
+        if len(group) > shown:
+            lines.append(and_more(len(group) - shown))
+    buttons = [button(f"Notice: case {case_id}", ButtonAction.NOTICE, case_id) for case_id in for_notices]
+    return _to(Audience.COMMITTEE_HEAD, *lines), _in_rows(buttons)

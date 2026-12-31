@@ -1,4 +1,4 @@
-"""Waiting for a text: an awaited place, price, reason or shares, and the change that waits with it."""
+"""Waiting for a text: an awaited place, price, reason, shares or notice, and the change that waits with it."""
 
 from datetime import timedelta
 
@@ -7,7 +7,7 @@ from fairshare.model import AwaitedInput, AwaitedKind, Draft
 from fairshare.record_store import RecordStore
 
 WAITING_TIME = timedelta(minutes=30)
-FROM_HEAD = (AwaitedKind.PRICE, AwaitedKind.REASON, AwaitedKind.SHARES)
+FROM_HEAD = (AwaitedKind.PRICE, AwaitedKind.REASON, AwaitedKind.SHARES, AwaitedKind.NOTICE_TEXT)
 FOR_A_CHANGE = (AwaitedKind.REASON, AwaitedKind.SHARES)
 
 
@@ -20,14 +20,15 @@ class Waiting:
         return self._store.get(AwaitedInput, telegramAccount=account, kind=kind)
 
     def start(self, account: str, kind: AwaitedKind, case_id: int | None = None, report_id: str | None = None) -> None:
-        """Waits for one value. The committee head is asked for one at a time: an earlier awaited
-        price, reason or shares ends, also of another case, and its change with it (BR8.9, BR8.21)."""
+        """Waits for one value. The committee head is asked for one at a time: an earlier awaited price,
+        reason, shares or notice ends, also of another case, and its change with it (BR8.9, BR8.21, BR17.9)."""
         if kind in FROM_HEAD:
             for other in FROM_HEAD:
                 earlier = self.awaited(account, other)
                 if earlier is None or (other == kind and earlier.caseId == case_id):
                     continue
-                if other in FOR_A_CHANGE and earlier.caseId != case_id:
+                # A reason after shares belongs to the same change; a notice never does.
+                if other in FOR_A_CHANGE and (earlier.caseId != case_id or kind == AwaitedKind.NOTICE_TEXT):
                     self.end_change(earlier.caseId or 0)
                 self._store.remove(earlier)
         now = self._clock.now()

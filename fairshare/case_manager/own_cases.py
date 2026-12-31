@@ -1,6 +1,6 @@
 """What a resident may know about their own reports, and since when a case is unchanged. Only reads."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from fairshare.building_records import BuildingRecords, Citation
@@ -62,6 +62,14 @@ class OwnCases:
 
     def with_details(self, case: Case, apartment: int) -> OwnCase:
         """Who pays, the clause and the own share. Several reads, so only for a case that is shown."""
+        own = self.decision(case)
+        if own.decided is None:
+            return own
+        charge = self._store.get(Charge, caseId=case.caseId, apartmentNumber=apartment)
+        return replace(own, share=charge.amount if charge else None)
+
+    def decision(self, case: Case) -> OwnCase:
+        """The same without anybody's share (BR17.5)."""
         if case.state not in ENDED or case.currentProposalId is None:
             return OwnCase(case)
         proposal = self._store.get(Proposal, proposalId=case.currentProposalId)
@@ -70,18 +78,17 @@ class OwnCases:
         rule = None
         if proposal.ruleId is not None and proposal.ruleVersion is not None:
             rule = self._building.rule(proposal.ruleId, proposal.ruleVersion)
-        charge = self._store.get(Charge, caseId=case.caseId, apartmentNumber=apartment)
         return OwnCase(
             case,
             proposal,
             citation=self._building.citation(proposal.clauseId) if proposal.clauseId else None,
             all_take_part=rule is None or not rule.exemptApartments,
-            share=charge.amount if charge else None,
         )
 
 
 def unchanged_since(file: CaseFile) -> datetime:
-    """The time of the last history line that set a state (BR16.4)."""
+    """The time of the last history line that set a state (BR16.4). Lines about notices and about the closing
+    message set none."""
     has_joined = file.event_id(EventAction.JOINED)
     lines = [event for event in file.events.values() if event.action in NEW_STATES or event.eventId == has_joined]
     return lines[-1].occurredAt if lines else file.case.openedAt
