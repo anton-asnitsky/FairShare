@@ -4,6 +4,7 @@ A report has joined from the moment it is linked to the case; a corrected case f
 state is `joined`. Everything that follows is done here, each step only if its result is missing.
 """
 
+from collections.abc import Callable
 from dataclasses import replace
 
 from fairshare import texts
@@ -51,12 +52,12 @@ class Joining:
         ]
         return min(found, key=lambda case: case.caseId, default=None)
 
-    def last_of_chain(self, case_id: int) -> int:
-        """The case that has the reports now (BR6.7)."""
+    def last_of_chain(self, case_id: int, find: Callable[[int], Case | None] | None = None) -> int:
+        """The case that has the reports now (BR6.7). `find` is for cases that were read before."""
         seen = set()
         while case_id not in seen:
             seen.add(case_id)
-            case = self._store.get(Case, caseId=case_id)
+            case = find(case_id) if find else self._store.get(Case, caseId=case_id)
             if case is None or case.state != CaseState.JOINED or case.joinedToCaseId is None:
                 return case_id
             case_id = case.joinedToCaseId

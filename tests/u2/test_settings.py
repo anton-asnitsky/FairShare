@@ -24,7 +24,7 @@ def test_br11_16_a_wrong_first_case_number_is_named_without_its_value(wrong):
 
 def test_br7_6_the_larger_model_has_its_own_setting():
     settings = load_settings(COMPLETE)
-    assert (settings.gemini_model, settings.larger_model) == ("some-model", "larger-model")
+    assert (settings.ai.model, settings.ai.larger_model) == ("some-model", "larger-model")
 
 
 @pytest.mark.parametrize("left_out", GOOGLE)

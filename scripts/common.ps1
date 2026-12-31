@@ -3,11 +3,11 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 
 # Each copy of FairShare has its own settings, containers, ports, data and bot (BR11.9).
+# This folder knows only the test copy. Every script asks here first, so the demo is refused before
+# anything is read, started or changed (BR16.1).
 function Get-CopySettings([string]$Copy) {
-    if ($Copy -eq 'test') {
-        return @{ Env = '.env.test'; Project = 'fairshare-test'; Links = 'links.test.json'; Addresses = 'addresses.test.json'; Port = '8041'; NocoPort = '18091' }
-    }
-    return @{ Env = '.env'; Project = 'fairshare-2'; Links = 'links.json'; Addresses = 'addresses.json'; Port = '8040'; NocoPort = '18090' }
+    if ($Copy -ne 'test') { throw 'The demo has its own folder. This folder works only with the test copy.' }
+    return @{ Env = '.env.test'; Project = 'fairshare-full-test'; Links = 'links.test.json'; Addresses = 'addresses.test.json'; Port = '8041'; NocoPort = '18091' }
 }
 
 function Assert-Setup([hashtable]$Settings) {
@@ -28,7 +28,7 @@ function Invoke-Compose([hashtable]$Settings, [string[]]$Arguments) {
 
 function Start-Copy([hashtable]$Settings) {
     if ((Invoke-Compose $Settings @('up', '--detach', '--build', '--wait')) -ne 0) {
-        throw 'FairShare did not start. See the reason with: docker compose --project-name ' + $Settings.Project + ' logs service'
+        throw 'FairShare did not start. See the reason with: docker compose --project-name ' + $Settings.Project + ' --env-file ' + $Settings.Env + ' logs service'
     }
 }
 

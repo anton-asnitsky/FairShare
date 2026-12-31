@@ -6,5 +6,13 @@
     "scope": "mvp",
     "status": "complete",
     "request": "e76cc017"
+  },
+  {
+    "uuid": "01a2c662-3359-78c4-b085-3e5e8472bd42",
+    "slug": "full-version",
+    "dirName": "261230-full-version",
+    "scope": "refactor",
+    "status": "in-flight",
+    "request": "73b4e5fb"
   }
 ]

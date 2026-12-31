@@ -107,8 +107,8 @@ class Letter:
     is_known: bool = field(repr=False)
 
 
-def in_a_thread(work: Callable[[], None]) -> None:
-    Thread(target=work, daemon=True, name="send code").start()
+def in_a_thread(work: Callable[[], object]) -> None:
+    Thread(target=work, daemon=True, name="background").start()
 
 
 class SignIn:

@@ -1,23 +1,21 @@
-"""AiSuggester: has the larger Gemini model look for the clause that says who pays (BR7.6 to BR7.9).
+"""AiSuggester: has an AI model look for the clause that says who pays (BR7.6 to BR7.9).
 
-The model gets the place, the fault and the clauses in force, and nothing else (BR7.7). It is not
-told that a rule waits for review, and it has no tools. It chooses from lists, quotes, and gives a
-short reason. The quote must stand in the clause that it names; otherwise nothing of its answer is
-used. The reason decides nothing: it is cleaned, and only the committee head sees it.
+The model gets the place, the fault and the clauses that the search found for them, and nothing else
+(BR7.7, now BR14.4). It is not told that a rule waits for review, and it has no tools. It chooses from
+lists, quotes, and gives a short reason. The quote must stand in the clause that it names; otherwise
+nothing of its answer is used. The reason decides nothing: it is cleaned, and only the committee head
+sees it.
 """
 
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Mapping
 from datetime import datetime
-from time import monotonic
-from typing import Any
-
-import httpx
+from typing import Any, Protocol
 
 from fairshare import texts
-from fairshare.ai_assistant import Gemini, request_body
-from fairshare.building_records import BuildingRecords, exact_quote
+from fairshare.ai_provider import AiModel, Task
+from fairshare.building_records import Citation, exact_quote
 from fairshare.case_manager.payers import Finding, unclear
 from fairshare.logs import log_failure
 from fairshare.model import Clause, Payer, Place, ProposalSource, UnclearReason
@@ -63,34 +61,42 @@ Never guess. A clause about another place or another fault does not count. A cla
 or tells of a proposal that was not decided, does not say who pays. In these cases use none."""
 
 
-class AiSuggester(Gemini):
-    def __init__(
-        self,
-        key: str,
-        model: str,
-        building: BuildingRecords,
-        transport: httpx.BaseTransport | None = None,
-        seconds: Callable[[], float] = monotonic,
-    ) -> None:
-        super().__init__(key, model, transport, seconds)
-        self._building = building
+class ClauseSearch(Protocol):
+    """The part of DocumentSearch that is needed here."""
+
+    def for_payer(self, place: str, fault: str, received_at: datetime) -> list[Citation] | None: ...
+
+
+class AiSuggester:
+    def __init__(self, model: AiModel, search: ClauseSearch) -> None:
+        self._model = model
+        self._search = search
 
     def suggest(self, place: str, fault: str, received_at: datetime) -> Finding:
         """A payer with a checked quote, or why there is none. It never raises."""
         try:
-            clauses = self._building.clauses_in_force(received_at)
-            if not clauses:
+            found = self._search.for_payer(place, fault, received_at)
+            if found is None:  # BR14.6
+                return unclear(UnclearReason.SUGGESTION_UNAVAILABLE)
+            if not found:
                 return unclear(UnclearReason.NO_DOCUMENT)
-            body = question(place, fault, clauses)
-            found = self.ask(STEP, body, lambda answer: to_finding(answer, place, clauses), FIRST_TRY, TIME_LIMIT)
+            clauses = [citation.clause for citation in found]
+            asked = question(*task(place, fault, clauses))
+            finding = self._model.ask(asked, lambda answer: to_finding(answer, place, clauses))
         except Exception as error:  # noqa: BLE001  the case must reach the committee head all the same
             log_failure(STEP, error)
-            found = None
-        return found or unclear(UnclearReason.SUGGESTION_UNAVAILABLE)
+            finding = None
+        return finding or unclear(UnclearReason.SUGGESTION_UNAVAILABLE)
 
 
-def question(place: str, fault: str, clauses: list[Clause]) -> dict[str, Any]:
-    """Everything that is sent (BR7.7)."""
+def question(message: Mapping[str, Any], form: Mapping[str, Any]) -> Task:
+    """Everything that is sent (BR7.7). The experiment asks OpenAI with it too (BR15.5), so both leave
+    it to the model how long it thinks."""
+    return Task(STEP, INSTRUCTIONS, dict(message), dict(form), "who_pays", FIRST_TRY, TIME_LIMIT)
+
+
+def task(place: str, fault: str, clauses: list[Clause]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The message and the form of the answer. The experiment gives every model the same ones (BR15.5)."""
     message = {
         "place": texts.words(place),
         "fault": texts.words(fault),
@@ -102,7 +108,7 @@ def question(place: str, fault: str, clauses: list[Clause]) -> dict[str, Any]:
         "reason": {"type": "string"},
         "payer": {"type": "string", "enum": [*map(str, OFFERED_PAYERS), NONE]},
     }
-    return request_body(INSTRUCTIONS, message, {"type": "object", "properties": fields, "required": list(fields)})
+    return message, {"type": "object", "properties": fields, "required": list(fields)}
 
 
 def to_finding(answer: dict[str, Any], place: str, clauses: list[Clause]) -> Finding:

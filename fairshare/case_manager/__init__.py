@@ -5,15 +5,26 @@ from fairshare.case_manager.decisions import Decisions
 from fairshare.case_manager.emergencies import Emergencies
 from fairshare.case_manager.files import Answer, CaseFile, Parts, open_all_files, open_file
 from fairshare.case_manager.joining import Joining
+from fairshare.case_manager.own_cases import OwnCases, unchanged_since
 from fairshare.case_manager.payers import PayerFinder
 from fairshare.case_manager.prices import Prices
 from fairshare.case_manager.progress import Progress, needs_payer
 from fairshare.case_manager.proposals import Proposals
-from fairshare.case_manager.reading import NextStep, ReportReader, next_step
+from fairshare.case_manager.reading import NextStep, Reports, next_step
 from fairshare.case_manager.recovery import Recovery
 from fairshare.case_manager.shares import ChangedShares
 
-__all__ = ["STEPS", "Answer", "CaseFile", "CaseManager", "NextStep", "Parts", "needs_payer", "next_step"]
+__all__ = [
+    "STEPS",
+    "Answer",
+    "CaseFile",
+    "CaseManager",
+    "NextStep",
+    "Parts",
+    "needs_payer",
+    "next_step",
+    "unchanged_since",
+]
 
 
 class CaseManager:
@@ -26,7 +37,8 @@ class CaseManager:
         self.recovery = Recovery(parts, self.emergencies, self.joining, proposals, self.shares)
         self.corrections = Corrections(parts, payers, proposals)
         self.progress = Progress(parts, self.recovery, self.joining, payers, proposals, self.corrections)
-        self.reports = ReportReader(parts)
+        self.reports = Reports(parts)
+        self.own_cases = OwnCases(parts, self.joining)
         self.decisions = Decisions(self.recovery)
         self.prices = Prices(parts, self.recovery)
 

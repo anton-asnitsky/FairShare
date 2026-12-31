@@ -1,12 +1,13 @@
 # Tests only. Nothing here has a volume, an open port or a real secret.
-name: fairshare-u1-test
+# Names of its own, so that a test never replaces an image or a container of a running copy (BR16.1).
+name: fairshare-full-checks
 
 services:
   fast:
     build:
       context: .
       target: test
-    image: fairshare-test:local
+    image: fairshare-full-checks:local
     environment: &environment
       COVERAGE_FILE: /tmp/coverage
 
@@ -14,7 +15,7 @@ services:
     build:
       context: .
       target: test
-    image: fairshare-test:local
+    image: fairshare-full-checks:local
     environment:
       <<: *environment
       TEST_NOCODB_URL: http://nocodb:8080

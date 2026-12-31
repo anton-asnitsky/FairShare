@@ -1,6 +1,6 @@
 # Signs in at Google once, so that FairShare can send the emails with sign-in codes. It may do nothing else there.
 # Running it again renews the sign-in. A running FairShare goes on and needs no restart.
-param([ValidateSet('demo', 'test')][string]$Copy = 'demo')
+param([ValidateSet('demo', 'test')][string]$Copy = 'test')
 . (Join-Path $PSScriptRoot 'common.ps1')
 $settings = Get-CopySettings $Copy
 Assert-Setup $settings

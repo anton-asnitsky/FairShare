@@ -3,6 +3,9 @@
 !pyproject.toml
 !constraints.txt
 !fairshare
+!experiment
 !tests
 !flows/tests/u2/alert-samples.json
+!compose.yaml
+!compose.experiment.yaml
 **/__pycache__

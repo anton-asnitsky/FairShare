@@ -1,10 +1,10 @@
 <#
 Fills an EMPTY copy from a backup. Existing data is never overwritten: the restore then stops.
-    scripts\restore.ps1 -File backups\fairshare-20261228-120000.json [-Copy test]
+    scripts\restore.ps1 -File backups\fairshare-test-20261230-120000.json
 #>
 param(
     [Parameter(Mandatory)][string]$File,
-    [ValidateSet('demo', 'test')][string]$Copy = 'demo'
+    [ValidateSet('demo', 'test')][string]$Copy = 'test'
 )
 . (Join-Path $PSScriptRoot 'common.ps1')
 $settings = Get-CopySettings $Copy

@@ -2,11 +2,11 @@
 
 A building committee assistant. A resident reports a fault in Telegram; FairShare finds the rule that applies, says **who has to pay and why**, calculates each apartment's share, and prepares the messages. The committee head approves before anything is sent or charged.
 
-> **Status:** project setup. No application code exists yet. The work is being planned through [AI-DLC](https://github.com/awslabs/aidlc-workflows).
+> **Status, 30 December 2026:** the first release works, from a fault report to the split of the cost, and is used for the demo. The full version is being built in three parts. Part 1 is built: residents can ask questions about the documents, their own reports and their possible share. Notices and reminders, and the committee page, come next. The work is planned through [AI-DLC](https://github.com/awslabs/aidlc-workflows).
 
 FairShare supports the committee head's decision. It does not give legal advice. The project uses invented data only: no real residents' names, phone numbers or debts.
 
-## How it will work
+## How the full version will work
 
 1. A resident writes to the Telegram bot. Emergencies such as gas get a fixed safety message straight away, without an LLM.
 2. n8n sorts the message, and an LLM turns a fault report into place, fault and urgency. Repeat reports join the open case.
@@ -15,7 +15,7 @@ FairShare supports the committee head's decision. It does not give legal advice.
 5. Python splits the cost by floor area, applying the exceptions in the bylaws.
 6. The committee head approves the drafted notice, and the case stays open until the repair is confirmed.
 
-## Planned parts
+## Parts
 
 | Part | Tool | Runs |
 | --- | --- | --- |
@@ -23,10 +23,10 @@ FairShare supports the committee head's decision. It does not give legal advice.
 | Cases, residents, charges and rules | NocoDB | Local, Docker |
 | Rule lookup, RAG, quote check, cost split | Python service | Local |
 | Embeddings and the local model | Ollama (EmbeddingGemma, Gemma 4) | Local, Windows |
-| Everyday and larger LLM | Gemini | Cloud |
+| Everyday LLM | OpenAI `gpt-6-luna`. The demo version still uses Gemini until it is moved to the full version | Cloud |
 | Reports and approvals | Telegram bot | Cloud |
 | Sign-in codes | Gmail | Cloud |
-| Committee page | Lovable | Cloud |
+| Committee page (planned) | Lovable | Cloud |
 
 ## Where things are
 
@@ -34,6 +34,7 @@ FairShare supports the committee head's decision. It does not give legal advice.
 | --- | --- |
 | [docs/vision.md](docs/vision.md) | The business intent: problem, users, first release, open questions |
 | [docs/technical-environment.md](docs/technical-environment.md) | Chosen tools, constraints and security rules |
+| [docs/running-fairshare.md](docs/running-fairshare.md) | How to set up, run and test FairShare |
 | [docs/team.md](docs/team.md) | The agent teams and which stage each one advises |
 | `.claude/agents/fairshare-*.md` | The team leads and senior specialists |
 | `aidlc/` | AI-DLC records: rules, and each piece of work with its decisions |
@@ -57,4 +58,4 @@ aidlc doctor
 
 Then start Claude Code there and type `/aidlc` to carry on with the current piece of work. AI-DLC stops for a person's approval at every stage.
 
-Keys for Telegram, Gemini and Gmail belong in a local `.env` file, which Git ignores.
+Keys for Telegram, OpenAI, Gemini and Gmail belong in local `.env` files, which Git ignores.

@@ -4,26 +4,41 @@ How to set up, start, demonstrate and repair FairShare: from the sign-in and a f
 
 Piece 1 was tried live on 28 December 2026 with n8n 3.7.6, Telegram and Gemini: a report with its place, approval, price, shares, charges, an old button, closing, a covered lift fault and an emergency. The question "Where is it?" failed at first, because the model guessed the place. It was corrected and works since the same day.
 
-Piece 2 (sign-in, Correct, similar reports, changed shares, AI suggestion, saved emergencies) is tested only with stand-ins so far. Not yet proven: the Google sign-in, the emails, 12 buttons in the real n8n, and "Open a case" with the real Telegram.
+Piece 2 (sign-in, Correct, similar reports, changed shares, AI suggestion, saved emergencies) was tried live on 29 December 2026 and approved. It is the version of the demo.
+
+Both pieces used Gemini. The full version uses OpenAI's `gpt-6-luna` instead. The bot with OpenAI, questions, the search with Ollama and the experiment are tested only with stand-ins so far. Not yet proven: Ollama from the container, the answers of the real models, and the change to the new test copy.
 
 On another PC, first test [whether n8n reaches the service](#6-check-that-n8n-reaches-the-service).
 
 ## What runs where
 
+This folder runs only the copy for the **test bot**. The demo bot has its own folder.
+
 | Part | Where | Address on this PC |
 |---|---|---|
-| FairShare service | Docker, project `fairshare-2` | `127.0.0.1:8040` |
-| NocoDB, the tables | Docker, project `fairshare-2` | <http://127.0.0.1:18090> |
-| Private store: linked accounts, sign-in codes in a form that cannot be read back, waiting messages, Google sign-in | Docker volume `fairshare-2_private_data` | none |
+| FairShare service | Docker, project `fairshare-full-test` | `127.0.0.1:8041` |
+| NocoDB, the tables | Docker, project `fairshare-full-test` | <http://127.0.0.1:18091> |
+| Private store: linked accounts, sign-in codes in a form that cannot be read back, waiting messages, texts that wait for an answer, Google sign-in | Docker volume `fairshare-full-test_private_data` | none |
 | Four flows, and an optional fifth | The n8n that already runs | none |
+| Search in the documents | Ollama on this PC, without Docker | `127.0.0.1:11434` |
 
-There can be a second copy for the test bot, with its own data. Add `-Copy test` to any script. It uses `.env.test`, `private\links.test.json`, `private\addresses.test.json` and the ports 8041 and 18091.
+### The demo
 
-Piece 1 ran in the project `fairshare`. Piece 2 has its own project, so the data of piece 1 stays untouched. [Changing from piece 1 to piece 2](#changing-from-piece-1-to-piece-2) shows the order.
+The demo is the Docker project `fairshare-2`, made from the version of 30 December 2026 (Git tag `demo-2026-12-30`). It has its own folder with its own scripts, settings and guide.
+
+- The scripts of this folder refuse the demo: "The demo has its own folder. This folder works only with the test copy."
+- Docker itself refuses nothing. **In this folder, never use `docker compose` with the project `fairshare-2`, except to stop and start it.** Anything else, above all `up`, would replace the demo with the new version:
+
+  ```powershell
+  docker compose --project-name fairshare-2 --env-file .env.test stop
+  docker compose --project-name fairshare-2 --env-file .env.test start
+  ```
+
+- Never build, remove or prune the image names `fairshare-service:local` and `fairshare-service:demo-2026-12-30`. The demo runs the first; the second is a spare.
 
 ## Set up once
 
-You need Docker Desktop, PowerShell, the running n8n, a Telegram bot and a Gemini key. For the sign-in by email you also need a Google account that sends the codes.
+You need Docker Desktop, PowerShell, the running n8n, a Telegram bot and an OpenAI account with prepaid credit. For the sign-in by email you also need a Google account that sends the codes.
 
 ### 1. Settings
 
@@ -31,14 +46,15 @@ You need Docker Desktop, PowerShell, the running n8n, a Telegram bot and a Gemin
 scripts\setup.ps1
 ```
 
-It adds missing passwords to `.env`, and changes and shows nothing else. You can run it again at any time. Then fill in by hand:
+It adds missing names and passwords to `.env.test`. If `OPENAI_API_KEY` is empty there and filled in `.env`, it copies that key and says only "Copied from .env: OPENAI_API_KEY". It never replaces a value and never shows one. You can run it again at any time. Then fill in by hand:
 
-| Name in `.env` | Value |
+| Name in `.env.test` | Value |
 |---|---|
-| `GEMINI_API_KEY` | The key from Google AI Studio |
+| `OPENAI_API_KEY` | The key from the OpenAI platform, if the script did not copy it. FairShare does not start without it |
 | `COMMITTEE_HEAD_TELEGRAM_ID` | Telegram account number of the committee head. While it is empty, nobody can act on a case |
 | `FAIRSHARE_FIRST_CASE_NUMBER` | `1` for a new bot. If the bot has already served an earlier copy, a number above every case number in its chat, for example `101`: old buttons then cannot reach new cases. FairShare does not start without it |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` | From step 5. Without them FairShare works, but nobody can sign in by email |
+| `GEMINI_API_KEY` | Leave it empty. Only the [way back to Gemini](#the-ai-model) needs it |
 
 Never change or lose `FAIRSHARE_FINGERPRINT_KEY`. With another key no address is recognised until `scripts\load.ps1` runs again.
 
@@ -46,19 +62,19 @@ Leave `COMMITTEE_HEAD_TELEGRAM_ID` empty for now. Step 2 shows how to find the n
 
 ### 2. The bot and the account numbers
 
-1. In n8n, make a credential of type **Telegram API** named `FairShare bot`. Access token: the one that BotFather gave you.
+1. In n8n, make a credential of type **Telegram API** named `FairShare test bot`. Access token: the one that BotFather gave you for the test bot.
 2. Switch off every flow that uses this bot. A bot can serve only one flow at a time.
 3. Make a new flow named `Read numbers`. Open its **Settings** in the menu at the top right, set **Save manual executions** to **Do not save**, and save.
-4. Add a **Telegram Trigger** node. Choose the credential `FairShare bot` and the update **Message**.
+4. Add a **Telegram Trigger** node. Choose the credential `FairShare test bot` and the update **Message**.
 5. Press **Execute step**, then write anything to the bot from the committee head's account. The number is in the result, at `message.from.id`.
 6. Do step 5 again for each resident who takes part.
 7. Archive the flow, then delete it.
-8. Put the committee head's number in `.env`, at `COMMITTEE_HEAD_TELEGRAM_ID`. The residents' numbers belong in the file of step 3.
+8. Put the committee head's number in `.env.test`, at `COMMITTEE_HEAD_TELEGRAM_ID`. The residents' numbers belong in the file of step 3.
 9. The committee head must open the bot and press **Start** before the first report. Otherwise Telegram does not let the bot write to them, and the first proposal arrives late.
 
 ### 3. Residents
 
-The residents are `res-01` to `res-10`, one for each apartment. Residents sign in by email, so FairShare must know their addresses. Write `private\addresses.json`. The folder `private` never goes into Git.
+The residents are `res-01` to `res-10`, one for each apartment. Residents sign in by email, so FairShare must know their addresses. Write `private\addresses.test.json`. The folder `private` never goes into Git.
 
 ```json
 [
@@ -71,7 +87,7 @@ The residents are `res-01` to `res-10`, one for each apartment. Residents sign i
 - FairShare saves only a fingerprint of each address, never the address.
 - To correct an address, change the file and run `scripts\load.ps1` again.
 
-Accounts can also be linked without an email, for example if Gmail does not work. Write them in `private\links.json`. For nobody, write `[]`: the file must exist.
+Accounts can also be linked without an email, for example if Gmail does not work. Write them in `private\links.test.json`. For nobody, write `[]`: the file must exist.
 
 ```json
 [
@@ -96,7 +112,7 @@ In [Google Cloud](https://console.cloud.google.com/):
 
 1. Choose a project and switch on the **Gmail API**.
 2. Under **Google Auth Platform**, **Clients**, make a client of the type **Desktop app** named `FairShare`. A client of the type "Web application", such as the one of n8n, does not work.
-3. Put its ID and secret in `.env`, then run `scripts\start.ps1`.
+3. Put its ID and secret in `.env.test`, then run `scripts\start.ps1`.
 4. Look at **Audience**. With **In production** the sign-in lasts until it is withdrawn or the password of the account changes. With **Testing** the account must be in the list of test users, and the sign-in ends after 7 days.
 
 Then sign in once:
@@ -117,8 +133,8 @@ Run the script again to renew the sign-in. A backup does not contain it, so sign
 
 Do this before importing the flows.
 
-1. In n8n, make a credential of type **Header Auth** named `FairShare service`. Name: `X-FairShare-Secret`. Value: `FAIRSHARE_SECRET` from `.env`.
-2. In a new flow, add an HTTP Request node: GET `http://host.docker.internal:8040/health`, with that credential. Execute it.
+1. In n8n, make a credential of type **Header Auth** named `FairShare service test`. Name: `X-FairShare-Secret`. Value: `FAIRSHARE_SECRET` from `.env.test`.
+2. In a new flow, add an HTTP Request node: GET `http://host.docker.internal:8041/health`, with that credential. Execute it.
 3. Expected: `service`, `tables` and `privateStore` are all `ok`. Then delete this flow.
 
 If there is no connection, stop here. n8n shares the network of another container, so changing that needs a decision first.
@@ -126,11 +142,11 @@ If there is no connection, stop here. n8n shares the network of another containe
 ### 7. Import the flows
 
 1. In n8n, make a data table named `fairshare_log` with the columns `loggedAt` (date), `step` (text) and `reason` (text).
-2. For each of these files from `flows\ready\demo\`, make a new empty flow, import the file into it from the menu (**Import JSON** in n8n 3, **Import**, **From file** in n8n 2), and save: `deliver.json`, `messages.json`, `timer.json`, `health.json`.
-3. In every flow, open **every** Telegram node, also the Telegram Trigger, and check that the bot is `FairShare bot`. n8n fills in the newest bot by itself, and that can be the wrong one.
-4. In every flow, open every HTTP Request node and choose `FairShare service`.
+2. For each of these files from `flows\ready\test\`, make a new empty flow, import the file into it from the menu (**Import JSON** in n8n 3, **Import**, **From file** in n8n 2), and save: `deliver.json`, `messages.json`, `timer.json`, `health.json`.
+3. In every flow, open **every** Telegram node, also the Telegram Trigger, and check that the bot is `FairShare test bot`. n8n fills in the newest bot by itself, and that can be the wrong one.
+4. In every flow, open every HTTP Request node and choose `FairShare service test`.
 5. In **Messages**, **Timer** and **Health**, open the node **Settings** and put the committee head's number in `committeeHeadChat`.
-6. In **Messages** and **Timer**, open the node **Deliver** and choose the flow `FairShare: Deliver`.
+6. In **Messages** and **Timer**, open the node **Deliver** and choose the flow `FairShare test: Deliver`.
 
 ### 8. Stop n8n from keeping messages
 
@@ -160,13 +176,58 @@ To try a step of Messages by hand later, unpublish it first and publish it again
 
 Never export a flow back into this folder: the export would contain the number. To change a flow, edit `flows\src\` and run `node flows/build.mjs`. After importing a file again, repeat steps 7 to 9. If FairShare itself changed too, start its new version first: the new **Deliver** with an old service can send some messages twice.
 
-### The second copy, for the test bot
+### 10. Ollama, for the search in the documents
 
-Do steps 2 to 9 again, with these differences:
+FairShare finds clauses by meaning. Ollama on this PC does that; no text leaves the PC for it. FairShare never starts or stops Ollama.
 
-- Bot: its own Telegram credential, for example `FairShare test bot`.
-- Service: its own Header Auth credential, for example `FairShare service test`, with `FAIRSHARE_SECRET` from `.env.test`. The address in step 6 has port 8041.
-- Flows: the files from `flows\ready\test\`. Their names begin with `FairShare test`. In **Deliver**, choose `FairShare test: Deliver`.
+1. Install [Ollama for Windows](https://ollama.com/download) and start it. Leave its address as it is; Docker Desktop reaches it.
+2. Load the search model once:
+
+   ```powershell
+   ollama pull embeddinggemma
+   ```
+
+3. Within a minute FairShare makes its index. The last line of this command then says `24 clauses`:
+
+   ```powershell
+   docker compose --project-name fairshare-full-test --env-file .env.test logs service | Select-String "build index"
+   ```
+
+Without Ollama only two things stop: a question about the documents gets "I cannot answer", and a fault without a rule is unclear. Everything else goes on, and FairShare tries again by itself.
+
+Another address or model: `FAIRSHARE_OLLAMA_URL` and `FAIRSHARE_SEARCH_MODEL` in `.env.test`.
+
+## The AI model
+
+One model reads the texts, picks the clause for an answer and suggests who pays if no rule fits. These settings are in `.env.test`; after a change run `scripts\start.ps1`:
+
+| Name | Value |
+|---|---|
+| `FAIRSHARE_AI_PROVIDER` | `openai`, also if it is empty, or `gemini`. With anything else FairShare does not start |
+| `OPENAI_API_KEY` | Needed with `openai` |
+| `FAIRSHARE_OPENAI_MODEL` | Optional. Without it: `gpt-6-luna` |
+| `GEMINI_API_KEY` | Needed with `gemini`: the key from Google AI Studio |
+| `FAIRSHARE_GEMINI_MODEL`, `FAIRSHARE_GEMINI_LARGER_MODEL` | Optional. The second one only suggests who pays |
+
+**The way back to Gemini:** fill in `GEMINI_API_KEY` once, set `FAIRSHARE_AI_PROVIDER=gemini`, and run `scripts\start.ps1`. The data stays. For OpenAI, empty the setting and start again. FairShare never changes the provider by itself, not even when a model fails.
+
+**What it costs:** OpenAI takes every call from the prepaid credit of the account. The experiment uses the same credit, so a long test of the bot can leave too little for it, and the other way round. The $2 limit of the experiment does not count the calls of the bot. OpenAI's pages show the prices and the credit that is left.
+
+**Only invented data:** FairShare asks OpenAI not to store the texts, but OpenAI can still keep them for up to 30 days in its logs against abuse. So write nothing real to the bot.
+
+### The notice "FairShare cannot use the AI"
+
+The committee head gets it when the provider refuses the calls, and it names the cause:
+
+| The notice says | Do |
+|---|---|
+| the prepaid credit at OpenAI is used up | Add credit on OpenAI's billing page. OpenAI calls this error `insufficient_quota`. FairShare goes on by itself |
+| OpenAI (or Google) does not accept the key | Correct the key in `.env.test`, then run `scripts\start.ps1`. If nothing changes, look for a Windows variable `OPENAI_API_KEY`: it counts more than the file |
+| the limit at OpenAI (or Google) is used up | Wait. OpenAI also says so after too many calls in a minute, and works again soon. A free daily limit at Google starts again the next day |
+
+Meanwhile nothing is lost. A new text, also a question, reaches the committee head as a report that nobody could read. A question that was already read gets "I cannot answer".
+
+The same notice comes at most once in 24 hours while the problem lasts, and again if the AI worked in between. A slow model or one that cannot be reached gives no notice. A wrong model name gives none either: only the log shows it, as status 404 or 403. In two rare cases the notice can come up to 24 hours late: the AI worked while the first notice was still waiting, or the model name was changed.
 
 ## Optional: a notice when a flow stops
 
@@ -174,7 +235,7 @@ The flow **Problem** tells the committee head when Messages stopped in the middl
 
 1. Import `problem.json` like the other flows. Check the bot, fill in `committeeHeadChat`, and do step 8 for it.
 2. Publish it.
-3. In **Messages**, open **Settings** in the menu, choose `FairShare: Problem` at **Error Workflow**, save, and publish Messages again.
+3. In **Messages**, open **Settings** in the menu, choose `FairShare test: Problem` at **Error Workflow**, save, and publish Messages again.
 
 Choose it only in Messages. Timer and Health run every minute, so a lasting problem there would send a notice every minute.
 
@@ -199,63 +260,131 @@ Everyone who takes part presses **Start** in the bot before the demo, the commit
 | 11 | Committee head | Correct, Who pays, choose, give a reason | A new proposal. The buttons of the old one no longer work |
 | 12 | Resident | "I smell gas" | Safety message; the committee head gets an alert and can press Open a case |
 | 13 | An account that is not signed in | "The roof is leaking" | "You are not signed in"; nothing is saved |
+| 14 | Resident | "Who pays for the parking gate?" | An answer with the words of the clause, its document, version and number |
+| 15 | Resident | "Something about the roof" | The buttons **Question** and **Fault**. The bot does what is pressed. The text may be read without buttons too: that depends on the model |
+| 16 | Resident | "What about my reports?" | Only this resident's own cases, with their state |
+| 17 | Resident | "How much would I pay if the roof repair costs 4400?" | This resident's possible share, with "This is not decided" |
+| 18 | Resident | "What does apartment 5 pay?" | "I cannot answer": nobody gets the number of another apartment |
 
-An emergency from an account that is not signed in is also sent on and saved.
+An emergency from an account that is not signed in is also sent on and saved. A question with an emergency word, such as "Is there gas? Who pays?", is an emergency too.
 
-## Changing from piece 1 to piece 2
+A resident gets answers to at most 10 questions in an hour and 30 in a day.
 
-Piece 2 starts with empty tables. The data of piece 1 stays in its own Docker project and in a backup. Going back takes a few minutes.
+## Changing to the new test copy
 
-1. Back up piece 1 with its own code, the Git tag `piece-1`. Piece 2 cannot back up or restore its data. Commit your own changes first; the second `git switch` returns to the branch you came from.
+The old test copy is the project `fairshare-test`, the new one `fairshare-full-test`. Both use the same bot, settings and ports, so they never run together. The old one is only stopped: its containers and data stay, and going back takes a minute. The n8n flows did not change and need no new import.
+
+This was done on 31 December 2026. All numbers of records and the total of the charges stayed the same. The way back was not needed and not tried.
+
+1. **Check that the old program is there.** The backup needs the program that the old copy runs now. This list must show one line:
 
    ```powershell
-   git switch --detach piece-1
+   docker image ls fairshare-service:test-2026-12-30
+   ```
+
+   Docker no longer had the image of the old copy itself. On 30 December 2026 this name was given to the spare of the demo instead. Its program and libraries are the same: their fingerprints were compared. **If the list is empty, stop here** and change nothing.
+
+2. **Let everything arrive.** Send nothing more to the test bot. In n8n, wait until the last message has arrived, then unpublish Messages, Timer and Health of the test bot.
+3. **Stop the old service:**
+
+   ```powershell
+   docker compose --project-name fairshare-test --env-file .env.test stop service
+   ```
+
+4. **Back it up with its own program.** Do not use `scripts\backup.ps1`: it works with the new copy. Write this file as `backups\old-test-copy.yaml`; it stops Docker from building anything:
+
+   ```yaml
+   services:
+     tool: &old_program
+       image: fairshare-service:test-2026-12-30
+       build: !reset null
+       pull_policy: never
+     service: *old_program
    ```
 
    ```powershell
-   scripts\backup.ps1
+   docker compose --project-name fairshare-test --env-file .env.test --file compose.yaml --file backups\old-test-copy.yaml run --rm --no-deps tool python -m fairshare.record_store.backup backup /backups/old-test-copy.json
    ```
+
+   Expected: "The backup is complete", with the number of records. Otherwise go back, as described below.
+
+5. **Stop the rest.** Never use `down` here:
 
    ```powershell
-   git switch -
+   docker compose --project-name fairshare-test --env-file .env.test stop
    ```
 
-2. Run `scripts\setup.ps1`. It adds what is missing in `.env`.
-3. Set `FAIRSHARE_FIRST_CASE_NUMBER` in `.env` above every case number of piece 1.
-4. In n8n, unpublish Messages, Timer and Health, so that nobody writes to a service that is changing. Add `(piece 1)` to the names of all old flows. The new ones have the same names, and choosing the old Deliver by mistake would hold back messages.
-5. Stop piece 1. Its data stays:
+6. **Start the new copy empty, restore, then load the new document:**
 
    ```powershell
-   docker compose --project-name fairshare stop
+   scripts\start.ps1
+   scripts\restore.ps1 -File backups\old-test-copy.json
+   scripts\load.ps1
    ```
 
-6. Do [steps 3 to 5](#3-residents) of the setup. Both copies use the same ports, so piece 2 starts only after piece 1 has stopped.
-7. Import the new flows ([steps 7 to 9](#7-import-the-flows)), **Deliver first**. The old Deliver cannot send more than three buttons and would hold back all later messages.
+   The restore compares the number of records and the total of the charges. Compare its line with the one of step 4 as well. The new tables for texts and questions start with 0.
 
-Keep the old flows in n8n, unpublished, until piece 2 has proved itself.
+7. Do the [Google sign-in](#5-google-for-the-emails-with-sign-in-codes) again; a backup does not hold it. Set up [Ollama](#10-ollama-for-the-search-in-the-documents).
+8. Publish Messages, Timer and Health of the test bot again, and try the bot.
 
-**Going back:** unpublish the new flows, then stop piece 2 and start piece 1 again. This starts the old containers as they were, with their data, and builds nothing. Then publish the old flows, Deliver first.
+**Going back**, at any point and also if the restore fails. This builds nothing, and the old data was not changed. What was written to the new copy is not in the old one.
 
 ```powershell
-docker compose --project-name fairshare-2 stop
+docker compose --project-name fairshare-full-test --env-file .env.test stop
+docker compose --project-name fairshare-test --env-file .env.test start
 ```
+
+If the old service does not start because Docker misses its image, let it use the one from step 4. The data stays, because it is not in the container:
 
 ```powershell
-docker compose --project-name fairshare start
+docker compose --project-name fairshare-test --env-file .env.test --file compose.yaml --file backups\old-test-copy.yaml create --no-build service
 ```
 
-Never delete the containers of `fairshare` before then. If they are gone, go to the tag `piece-1` and run `scripts\start.ps1`; the data is in the Docker volumes.
+Then run the `start` command again.
+
+Then publish the flows again.
+
+If the new copy is no longer empty and you want to restore again, it needs new, empty volumes. That deletes data, so decide it separately.
+
+## The experiment: who pays?
+
+It measures how well rules and AI models find who pays for 20 invented faults. It is a program of its own: it reads only files of this project, and cannot reach the bot, its tables or n8n. It needs [Ollama](#10-ollama-for-the-search-in-the-documents) and an OpenAI account with prepaid credit. Do not run it during a demo, because the local model needs the memory of the PC.
+
+1. **Have the right answers first**, before the experiment starts. They are in `experiment\data\answers.json`, with payer, clause and day. How they were made is in `experiment\data\how-the-answers-were-made.md`; the page with the results links to it.
+2. Check the files. This asks no model and costs nothing:
+
+   ```powershell
+   docker compose -f compose.experiment.yaml run --rm --build experiment check
+   ```
+
+3. Load the local model once, with `ollama pull gemma4:e4b`.
+4. Fill in `.env` in this folder: `OPENAI_API_KEY`, and `FAIRSHARE_OPENAI_INPUT_PRICE` and `FAIRSHARE_OPENAI_OUTPUT_PRICE`, in dollars for a million tokens. Take the prices from OpenAI's price page on the same day. The $2 limit is only as right as these prices.
+5. Start:
+
+   ```powershell
+   docker compose -f compose.experiment.yaml run --rm --build experiment start
+   ```
+
+The program searches once for every fault, tries three other faults with OpenAI, and then carries out four runs: rules only, the local model, the OpenAI model, and rules first with OpenAI for the rest. The table with all 80 answers is `experiment\results\gpt-6-luna\results.md`.
+
+- **It stopped, or a run has no score:** start it again with the same command. Finished runs are not repeated, and a run without a score starts from its beginning.
+- **After the first start nothing may change:** no answer, clause, rule or instruction. The program compares them and refuses to go on.
+- **"insufficient_quota":** the OpenAI account has no credit. The bot uses the same credit, so it cannot use the AI either.
+- **The limit:** it counts all starts together, in `experiment\results\spending.json`. Do not delete this file, and never start the experiment twice at the same time.
+- **Another OpenAI model:** set `FAIRSHARE_OPENAI_MODEL` and both prices of that model in `.env`. With the old prices the $2 limit is wrong. It gets its own folder with results, and the program checks that the right answers are still the same. Report both.
+
+The score belongs to this OpenAI model, which the bot also uses every day. Run 4 decides who pays the way the bot does, but it waits longer for an answer. The results say how many answers were too slow for the bot. The score says nothing about any other model, so not about Gemini either.
 
 ## Backup and restore
 
 ```powershell
 scripts\backup.ps1
-scripts\restore.ps1 -File backups\NAME.json -Copy test
+scripts\restore.ps1 -File backups\NAME.json
 ```
 
 - A backup holds both stores in one file. It contains account numbers, so `backups\` never goes into Git.
 - The service stops for a moment, so nothing changes during the backup.
-- A backup of piece 1 fits only piece 1, and one of piece 2 only piece 2.
+- A backup of piece 1 fits only piece 1. One of piece 2 also fits this version, but not the other way round.
 - A restore needs the same `FAIRSHARE_FINGERPRINT_KEY` as before; otherwise run `scripts\load.ps1` afterwards. The Google sign-in is not in the backup.
 - A restore needs an empty copy: set it up and start it, but do not load it. It then compares the number of records and the total of the charges. Data that exists is never overwritten.
 
@@ -267,18 +396,22 @@ scripts\restore.ps1 -File backups\NAME.json -Copy test
 | The notice "its messages cannot be sent" | In n8n, check that Deliver is published, that Timer and Messages have it chosen, and that its HTTP Request nodes have the right credential. The messages are kept and go out afterwards |
 | Nobody gets an answer, and there is no notice | In n8n, check that Messages is published and that no other flow uses the same bot |
 | Messages marked "not saved" | The service or its tables did not answer. Start FairShare, and ask the resident to send the text again |
-| The service does not start | `docker compose --project-name fairshare-2 logs service` names the missing setting or the other copy |
+| The service does not start | `docker compose --project-name fairshare-full-test --env-file .env.test logs service` names the missing setting or the other copy |
 | No email with a code arrives | Look in the spam folder first. The bot always gives the same answer, so it does not show whether an address is known. The log names the reason; for an ended sign-in run `scripts\google-signin.ps1` |
 | "Too many tries" | Wait an hour. Each code works for 10 minutes and allows few tries |
-| Google shows `redirect_uri_mismatch` | The client in `.env` is not of the type Desktop app |
-| Every proposal says "the text could not be read" | The Gemini key is wrong or its free limit is used up. The log says which |
+| Google shows `redirect_uri_mismatch` | The client in `.env.test` is not of the type Desktop app |
+| The notice "FairShare cannot use the AI" | It names the cause. [What to do](#the-notice-fairshare-cannot-use-the-ai) |
+| Every proposal says "the text could not be read" | The model does not answer. The log names the reason at the step `read text`: "the prepaid credit is used up" (`insufficient_quota`), "the key was refused", "the limit of the model is used up", "too slow", or "status 404" for a wrong model name |
+| The service names `OPENAI_API_KEY` or `FAIRSHARE_AI_PROVIDER` and does not start | Fill in the key of the chosen provider, or correct the provider: [The AI model](#the-ai-model) |
+| Every question about the documents gets "I cannot answer" | Is Ollama running, and has it the model `embeddinggemma`? The log names the step `build index` or `search`. If both are fine, look for the step `pick clause`: then the AI model does not answer |
+| A script says that the demo has its own folder | This is right. Go to the folder of the demo |
 | "Case ... needs checking" | A charge was changed by hand in NocoDB. Compare it with the shares in the message, and correct it. The confirmation then continues by itself within a minute |
 | A message arrives twice | Telegram's answer was lost, and it was sent again. This is expected and changes nothing |
 | A message is late | It is sent again after 1, 2, 4 and up to 30 minutes |
 
 The service writes its log to Docker, and the flows write to `fairshare_log`. Neither holds texts, names or numbers.
 
-To stop FairShare: `docker compose --project-name fairshare-2 stop`. The data stays. Never add `--volumes` to a `down` command: it deletes the data.
+To stop FairShare: `docker compose --project-name fairshare-full-test --env-file .env.test stop`. The data stays. Never add `--volumes` to a `down` command: it deletes the data.
 
 ## Known limits
 
@@ -292,20 +425,23 @@ To stop FairShare: `docker compose --project-name fairshare-2 stop`. The data st
 - A thank-you that names a place and a fault can open an "unclear" case, and a real report then joins it. Do not reject it: choose Correct and Who pays.
 - One address gets at most 10 emails with a code in an hour, whoever asks for them.
 - If the service stops between saving a sign-in code and sending it, no email arrives. Send the address again.
-- Who pays without a rule is suggested by the everyday model. The setting `FAIRSHARE_GEMINI_LARGER_MODEL` can name a larger one; on 28 December 2026 Gemini 3.8 Flash was overloaded and allowed 20 free calls a day.
+- Who pays without a rule is suggested by the everyday model. Only with Gemini can a larger one be set, with `FAIRSHARE_GEMINI_LARGER_MODEL`; on 28 December 2026 Gemini 3.8 Flash was overloaded and allowed 20 free calls a day.
+- If the AI model fails, FairShare does not use the other provider. A person changes the setting.
+- A question gets an answer only if one clause answers it in its own words. Otherwise the bot says that it cannot answer, also when two clauses together would help.
+- For a possible share the text must name the place and one plain price, and the place must have exactly one rule.
 - Do not change records in NocoDB by hand, except to repair a charge.
 
 ## Checks for developers
 
 ```powershell
 docker compose -f compose.test.yaml run --rm --build full pytest tests --cov=fairshare
-docker compose -f compose.test.yaml run --rm --build fast ruff check fairshare tests
+docker compose -f compose.test.yaml run --rm --build fast ruff check fairshare experiment tests
 node flows/build.mjs --check
-node --test "flows/tests/**/*.test.mjs"
+node --test "flows/tests/**/*.test.mjs" "scripts/tests/*.test.mjs"
 node scripts/check-leaks.mjs --history
 docker compose -f compose.test.yaml down
 ```
 
-GitHub runs the same checks for each pull request. The leak check also searches for the real values in `.env` and `private\` when it runs on this PC. It names the place, never the value.
+The tests have their own Docker project, `fairshare-full-checks`, and ask no real model. GitHub runs the same checks for each pull request. The leak check also searches for the real values in `.env`, `.env.test` and `private\` when it runs on this PC. It names the place, never the value.
 
-These can only be checked live: the Google sign-in and a real email, n8n reaching the service, both bots with real messages and buttons, the notices, empty Executions lists, real answers of the model, and the speed (replies within 5 seconds, proposals within 30 seconds, 9 of 10 tries).
+These can only be checked live: the Google sign-in and a real email, n8n reaching the service, both bots with real messages and buttons, the notices, empty Executions lists, real answers of the models, Ollama from the container, the experiment, and the speed (replies within 5 seconds, proposals within 30 seconds, 9 of 10 tries).

@@ -1,10 +1,13 @@
 """Finishing open work: at the start and with every timer call (workflow 9, BR11.4)."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import timedelta
+from time import monotonic
 
 from fairshare.case_manager import CaseFile, CaseManager, NextStep, Parts, needs_payer, next_step
 from fairshare.conversation_router import ConversationRouter, attempt
+from fairshare.incoming_texts import IncomingTexts
 from fairshare.model import (
     AwaitedInput,
     AwaitedKind,
@@ -13,24 +16,50 @@ from fairshare.model import (
     Draft,
     HandledMessage,
     HandledStatus,
+    IncomingText,
     Meaning,
     Report,
     Split,
     SplitStatus,
+    TextRoute,
+    TextStatus,
 )
 from fairshare.record_store import DamagedData
 
 LEFT_ALONE = timedelta(minutes=1)  # newer work may still be under way
 GRACE = timedelta(minutes=2)  # a text sent in time may arrive late (BR4.4)
 FINAL = (CaseState.CLOSED, CaseState.REJECTED, CaseState.JOINED)
+ASK_TIME = 15.0  # seconds in which another item may begin after a failed one; one takes up to 30, the flow waits 50
+
+
+@dataclass(frozen=True)
+class Item:
+    """Open work that needs an AI model."""
+
+    about: str | int  # the key of a text or the number of a case
+    step: str
+    case_id: int | None
+    work: Callable[[], bool]
 
 
 class OpenWork:
-    def __init__(self, parts: Parts, cases: CaseManager, router: ConversationRouter) -> None:
+    def __init__(
+        self,
+        parts: Parts,
+        cases: CaseManager,
+        router: ConversationRouter,
+        incoming: IncomingTexts,
+        refresh_search: Callable[[], None] | None = None,
+        seconds: Callable[[], float] = monotonic,
+    ) -> None:
+        self._seconds = seconds
+        self._failed: set[str | int] = set()  # items that need an AI model and did not go on the last time
         self._parts = parts
         self._store = parts.store
         self._cases = cases
         self._router = router
+        self._incoming = incoming
+        self._refresh_search = refresh_search
         self._started_at = parts.clock.now()
         self._complete: set[int] = set()  # final cases in which nothing was missing; only this process writes
 
@@ -40,15 +69,39 @@ class OpenWork:
 
     def timer(self) -> tuple[int, int]:
         """E4: how many items were finished, and how many are left."""
+        if self._refresh_search:  # it looks whether the clauses have changed, and never waits for the local model
+            attempt("build index", None, self._refresh_search)
         finished = self._run(at_start=False)
-        waiting, unfinished = self._to_read(), self._to_advance()
-        if waiting:
-            report_id = waiting[0].reportId
-            finished += self._count("read report", None, lambda: self._router.advance(report_id))
-        elif unfinished:
-            case_id = unfinished[0]
-            finished += self._count("find payer", case_id, lambda: self._cases.progress.advance(case_id))
-        return finished, self._count_left()
+        return finished + self._ask_a_model(), self._count_left()
+
+    def _ask_a_model(self) -> int:
+        """One item that needs an AI model. If it fails, the next one has its turn while there is time, and
+        the failed one goes last from then on."""
+        items, end, finished = self._items(), self._seconds() + ASK_TIME, 0
+        self._failed &= {item.about for item in items}
+        for item in sorted(items, key=lambda item: item.about in self._failed):
+            if self._seconds() >= end:
+                break
+            went_on: list[bool] = []
+            finished += self._count(item.step, item.case_id, lambda item=item, w=went_on: w.append(item.work()))
+            if went_on == [True]:
+                self._failed.discard(item.about)
+                break
+            self._failed.add(item.about)
+        return finished
+
+    def _items(self) -> list[Item]:
+        """First the texts, then the cases that wait for a payer. Each list is read by itself."""
+        items: list[Item] = []
+        attempt("find open texts", None, lambda: items.extend(map(self._text_item, self._texts_to_ask())))
+        attempt("find open cases", None, lambda: items.extend(map(self._case_item, self._to_advance())))
+        return items
+
+    def _text_item(self, key: str) -> Item:
+        return Item(key, "finish text", None, lambda: self._router.advance_text(key))
+
+    def _case_item(self, case_id: int) -> Item:
+        return Item(case_id, "find payer", case_id, lambda: self._cases.progress.advance(case_id))
 
     def _run(self, at_start: bool) -> int:
         """Each case, message or report is one change of its own, so that a new message never waits
@@ -57,6 +110,7 @@ class OpenWork:
         parts = (
             self._all_cases,
             self._messages,
+            self._texts,
             self._waitings,
             self._drafts,
             self._reports,
@@ -126,6 +180,19 @@ class OpenWork:
         if handled and handled.status == HandledStatus.OPEN:
             self._router.finish_left_over(handled)
 
+    def _texts(self, at_start: bool) -> int:
+        """Texts as far as they go without an AI model, and those that nobody answered with a button."""
+        now, finished = self._parts.clock.now(), 0
+        may_close = not at_start and now >= self._started_at + GRACE
+        for text in self._incoming.unfinished():
+            is_over = may_close and text.expiresAt is not None and now > text.expiresAt + GRACE
+            if text.status == TextStatus.ASKED and is_over:  # BR12.7
+                finished += self._try("end choice", None, lambda key=text.messageKey: self._incoming.end_choice(key))
+            finished += self._count(
+                "finish text", None, lambda key=text.messageKey: self._router.advance_text(key, ask=False)
+            )
+        return finished + self._try("empty message", None, self._incoming.empty_messages)
+
     def _waitings(self, at_start: bool) -> int:
         now = self._parts.clock.now()
         may_close = not at_start and now >= self._started_at + GRACE
@@ -179,24 +246,22 @@ class OpenWork:
     def _end_place(self, awaited: AwaitedInput, is_over: bool) -> None:
         if not self._is_there(awaited):
             return
-        if not self._router.waits_for_place(awaited.reportId or ""):
+        report_id = awaited.reportId or ""
+        if not self._cases.reports.waits_for_place(report_id):
             self._store.remove(awaited)
-        elif is_over:
+        elif is_over and not self._incoming.holds_place_open(report_id):
             report = self._store.get(Report, reportId=awaited.reportId)
             if report:
                 self._router.close_question(report)
 
     def _reports(self, _: bool) -> int:
-        """Reports that need no AI model: a missing question, a missing case, or a judged answer."""
-        finished = 0
-        for report in self._store.find(Report, caseId=None):
-            step = next_step(report)
-            judged = step is NextStep.JUDGE and self._cases.reports.answer_became_a_report(report)
-            if judged or step in (NextStep.WAIT_FOR_PLACE, NextStep.OPEN_CASE):
-                finished += self._count(
-                    "finish report", None, lambda r=report: self._router.advance(r.reportId, ask=False)
-                )
-        return finished
+        """Reports with a missing question or a missing case. One from an older backup that nobody has
+        read gets a case without a reading."""
+        reports = [r for r in self._store.find(Report, caseId=None) if next_step(r) is not NextStep.NOTHING]
+        return sum(
+            self._count("finish report", None, lambda r=report: self._router.advance(r.reportId, ask=False))
+            for report in reports
+        )
 
     def _failed_deliveries(self, _: bool) -> int:
         chat = self._parts.identity.committee_head_chat
@@ -204,16 +269,18 @@ class OpenWork:
 
     # --- What is left ----------------------------------------------------------------------------
 
-    def _to_read(self) -> list[Report]:
-        """Reports for the AI model, oldest first. New ones are being read by their own call."""
+    def _texts_to_ask(self) -> list[str]:
+        """The keys of texts to sort and questions to answer, oldest first. New ones are being worked on by
+        their own call. Damaged data about one text leaves out only that one."""
         limit = max(self._parts.clock.now() - LEFT_ALONE, self._started_at)
-        return [
-            report
-            for report in self._store.find(Report, caseId=None)
-            if next_step(report) in (NextStep.READ, NextStep.JUDGE)
-            and not self._cases.reports.is_busy(report.reportId)
-            and (report.answerReceivedAt or report.receivedAt) <= limit
-        ]
+        found: list[str] = []
+        for text in self._incoming.unfinished():
+            if text.receivedAt <= limit and _needs_a_model(text) and not self._router.is_busy(text.messageKey):
+                attempt("find open texts", None, lambda text=text: found.extend(self._if_its_turn(text)))
+        return found
+
+    def _if_its_turn(self, text: IncomingText) -> list[str]:
+        return [] if self._incoming.waits_for_earlier(text) else [text.messageKey]
 
     def _to_advance(self) -> list[int]:
         """Cases that wait for the AI model to find the payer, oldest first (workflow 9). The timer
@@ -233,3 +300,8 @@ class OpenWork:
         stopped = self._store.find(Split, status=SplitStatus.CONFIRMING)
         without_proposal = self._store.find(Case, currentProposalId=None)
         return len(open_messages) + len(stopped) + len(self._decided_drafts()) + len(without_proposal)
+
+
+def _needs_a_model(text: IncomingText) -> bool:
+    """Any other decided text is carried out without one (`_texts`)."""
+    return text.status == TextStatus.NEW or (text.status, text.route) == (TextStatus.DECIDED, TextRoute.QUESTION)

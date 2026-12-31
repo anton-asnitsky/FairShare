@@ -25,7 +25,7 @@ ADDRESSES = {"res-04": "resident4@mail.example", "res-07": "resident7@mail.examp
 START = """
 import json, os, sys, httpx
 from fairshare import api
-answer = {"isFault": True, "place": "roof", "placeWords": "The roof", "fault": "leak", "urgency": "normal"}
+answer = {"reportsFault": "yes", "asksQuestion": "no", "place": "roof", "placeWords": "The roof", "fault": "leak"}
 def reply(request):
     parts = [{"text": json.dumps(answer)}]
     return httpx.Response(200, json={"candidates": [{"content": {"parts": parts}}]})
@@ -36,9 +36,9 @@ class Mailer:
         with open(os.environ["TEST_MAILS"], "a") as file:
             file.write(f"{address} {code}\\n")
         return True
-reader, suggester = api.AiAssistant, api.AiSuggester
-api.AiAssistant = lambda key, model: reader(key, model, httpx.MockTransport(reply))
-api.AiSuggester = lambda key, model, building: suggester(key, model, building, httpx.MockTransport(no_model))
+real, local, replies = api.open_model, api.LocalModel, {"some-model": reply, "larger-model": no_model}
+api.open_model = lambda ai, name, listener: real(ai, name, listener, httpx.MockTransport(replies[name]))
+api.LocalModel = lambda url, model: local(url, model, httpx.MockTransport(no_model))
 api.open_mailer = lambda google: Mailer()
 sys.exit(api.main())
 """

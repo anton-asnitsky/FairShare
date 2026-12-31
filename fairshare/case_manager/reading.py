@@ -1,14 +1,18 @@
-"""Reports: saving them, having them read, and judging the answer about the place (workflows 4 and 5)."""
+"""Reports: saving them with their reading, and judging the answer about the place (workflows 4, 5 and 21).
 
-from dataclasses import replace
-from datetime import datetime
+What a text says was read before, together with the question whether it is a fault at all (BR12.3).
+Here nothing asks an AI model.
+"""
+
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 
-from fairshare.ai_assistant import Reading
 from fairshare.case_manager.files import Parts
 from fairshare.model import (
     AnswerMeaning,
+    Case,
     Fault,
+    IncomingText,
     Place,
     ReadingResult,
     Report,
@@ -16,15 +20,13 @@ from fairshare.model import (
     report_key,
 )
 
-MAX_ATTEMPTS = 3
-
 # "Leak" is the general word; these name the same fault more exactly (decision for R-14).
 EXACT_LEAKS = {Fault.BURST_PIPE, Fault.BLOCKED_DRAIN}
 
 
 class NextStep(Enum):
-    READ = auto()  # the model reads the report
-    JUDGE = auto()  # the model reads the answer about the place
+    READ = auto()  # only in backups of the first release: nobody has read the report
+    JUDGE = auto()  # the same, for the answer about its place
     WAIT_FOR_PLACE = auto()
     OPEN_CASE = auto()
     NOTHING = auto()  # it has a case
@@ -41,110 +43,84 @@ def next_step(report: Report) -> NextStep:
     return NextStep.OPEN_CASE
 
 
-class ReportReader:
+@dataclass(frozen=True)
+class Described:
+    """What a text says about a fault."""
+
+    place: str
+    placeApartment: int | None
+    fault: str
+    urgency: str
+
+
+def described(text: IncomingText) -> Described:
+    """The saved reading, for a report. There "in an apartment" without its number is no place (BR4.2)."""
+    is_known = text.place != Place.INSIDE_APARTMENT or text.placeApartment is not None
+    place = text.place if is_known else Place.UNKNOWN
+    return Described(place, text.placeApartment, text.fault, text.urgency or Urgency.UNKNOWN)
+
+
+class Reports:
     def __init__(self, parts: Parts) -> None:
-        self._parts = parts
         self._store = parts.store
-        self._busy: set[str] = set()
 
-    def is_busy(self, report_id: str) -> bool:
-        return report_id in self._busy
+    def waits_for_place(self, report_id: str) -> bool:
+        report = self._store.get(Report, reportId=report_id)
+        if report is None or next_step(report) is not NextStep.WAIT_FOR_PLACE:
+            return False
+        return not self._store.find(Case, originKey=report_id)
 
-    def save_report(self, message_key: str, resident_id: str, text: str, received_at: datetime) -> None:
-        report_id = report_key(message_key)
+    def save(self, text: IncomingText, is_fault: bool) -> None:
+        """A new report from a text that was read. A text that is no fault becomes an unclear one (BR12.8)."""
+        found = described(text)
+        if not is_fault:
+            result = ReadingResult.NOT_A_FAULT
+        else:
+            result = ReadingResult.PLACE_MISSING if found.place == Place.UNKNOWN else ReadingResult.READ
+        self._save(text, result, found)
+
+    def save_unread(self, text: IncomingText) -> None:
+        """Without the model the committee head chooses place and fault (BR12.9, before BR4.6)."""
+        self._save(text, ReadingResult.UNAVAILABLE, None)
+
+    def _save(self, text: IncomingText, result: ReadingResult, found: Described | None) -> None:
+        report_id = report_key(text.messageKey)
         if self._store.get(Report, reportId=report_id) is None:
+            values = vars(found) if found else {}
             self._store.insert_once(
                 Report(
                     reportId=report_id,
-                    messageKey=message_key,
-                    residentId=resident_id,
-                    text=text,
-                    receivedAt=received_at,
+                    messageKey=text.messageKey,
+                    residentId=text.residentId,
+                    text=text.text or "",
+                    receivedAt=text.receivedAt,
+                    readingResult=result,
+                    **values,
                 )
             )
 
-    def save_answer(self, report_id: str, message_key: str, text: str, received_at: datetime) -> bool:
-        """False if the report no longer waits for this answer."""
-        report = self._store.get(Report, reportId=report_id)
-        if report is None or next_step(report) is not NextStep.WAIT_FOR_PLACE:
-            return report is not None and report.answerMessageKey == message_key
-        self._store.update(
-            replace(report, placeAnswer=text, answerMessageKey=message_key, answerReceivedAt=received_at)
+    # --- The answer to "Where is it?" ------------------------------------------------------------
+
+    def judge(self, report_id: str, text: IncomingText, is_read: bool) -> None:
+        """BR4.5: does the answer belong to the first report, or is it a new one? Everything that
+        follows for the first report is one save, so after a stop it is judged again or not at all."""
+        first = self._store.get(Report, reportId=report_id)
+        if first is None:
+            return
+        first = replace(
+            first,
+            placeAnswer=text.text,
+            answerMessageKey=text.messageKey,
+            answerReceivedAt=text.receivedAt,
         )
-        return True
-
-    def read(self, report_id: str) -> bool:
-        """One round with the model. False if this report is being worked on right now.
-
-        The model is asked without holding back other changes (BR11.3). Afterwards the report is
-        looked at again, and a result that is already there wins.
-        """
-        with self._store.one_change():
-            if report_id in self._busy:
-                return False
-            report = self._start_round(report_id)
-            if report is None:
-                return True
-            self._busy.add(report_id)
-        step = next_step(report)
-        text = report.text if step is NextStep.READ else report.placeAnswer
-        try:
-            apartment = self._parts.identity.apartment_of(report.residentId)
-            reading = self._parts.reader.read(text or "", apartment)
-            with self._store.one_change():
-                now = self._store.get(Report, reportId=report_id)
-                if now is not None and next_step(now) is step:
-                    self._save_result(now, step, reading)
-        finally:
-            with self._store.one_change():
-                self._busy.discard(report_id)
-        return True
-
-    def _start_round(self, report_id: str) -> Report | None:
-        """Counts the attempt first. None if there is nothing left to ask the model."""
-        report = self._store.get(Report, reportId=report_id)
-        step = next_step(report) if report else NextStep.NOTHING
-        if report is None or step not in (NextStep.READ, NextStep.JUDGE):
-            return None
-        if step is NextStep.JUDGE and self.answer_became_a_report(report):
-            self._store.update(replace(report, answerMeaning=AnswerMeaning.NEW_REPORT))
-            return None
-        attempts = report.readAttempts if step is NextStep.READ else report.answerAttempts
-        if attempts >= MAX_ATTEMPTS:
-            self._save_result(report, step, None)
-            return None
-        if step is NextStep.READ:
-            return self._store.update(replace(report, readAttempts=attempts + 1))
-        return self._store.update(replace(report, answerAttempts=attempts + 1))
-
-    def answer_became_a_report(self, report: Report) -> bool:
-        """After a stop between the two saves of a new report, the saved report decides."""
-        return self._store.get(Report, reportId=report_key(report.answerMessageKey or "")) is not None
-
-    # --- Results ---------------------------------------------------------------------------------
-
-    def _save_result(self, report: Report, step: NextStep, reading: Reading | None) -> None:
-        if step is NextStep.READ:
-            self._store.update(_with_reading(report, reading))
-        else:
-            self._judge(report, reading)
-
-    def _judge(self, first: Report, answer: Reading | None) -> None:
-        """BR4.5: does the answer belong to the first report, or is it a new one?"""
-        if answer is None:
+        if not is_read:
             changes = {"readingResult": ReadingResult.UNAVAILABLE, "answerMeaning": AnswerMeaning.UNAVAILABLE}
             self._store.update(replace(first, **changes))
             return
+        answer = described(text)
         fault = same_fault(first.fault, answer.fault)
         if fault is None:
-            new = Report(
-                reportId=report_key(first.answerMessageKey or ""),
-                messageKey=first.answerMessageKey or "",
-                residentId=first.residentId,
-                text=first.placeAnswer or "",
-                receivedAt=first.answerReceivedAt or first.receivedAt,
-            )
-            self._store.insert_once(_with_reading(new, replace(answer, is_fault=True)))
+            self.save(text, is_fault=True)
             self._store.update(replace(first, answerMeaning=AnswerMeaning.NEW_REPORT))
             return
         helps = answer.place != Place.UNKNOWN
@@ -152,7 +128,7 @@ class ReportReader:
             replace(
                 first,
                 place=answer.place,
-                placeApartment=answer.place_apartment,
+                placeApartment=answer.placeApartment,
                 fault=fault,
                 urgency=_stronger(first.urgency, answer.urgency),
                 readingResult=ReadingResult.READ,
@@ -160,24 +136,16 @@ class ReportReader:
             )
         )
 
+    # --- Backups of the first release ------------------------------------------------------------
 
-def _with_reading(report: Report, reading: Reading | None) -> Report:
-    if reading is None:
-        return replace(report, readingResult=ReadingResult.UNAVAILABLE)
-    if not reading.is_fault:
-        result = ReadingResult.NOT_A_FAULT
-    elif reading.place == Place.UNKNOWN:
-        result = ReadingResult.PLACE_MISSING
-    else:
-        result = ReadingResult.READ
-    return replace(
-        report,
-        place=reading.place,
-        placeApartment=reading.place_apartment,
-        fault=reading.fault,
-        urgency=reading.urgency,
-        readingResult=result,
-    )
+    def end_unread(self, report: Report) -> Report:
+        """A report or an answer that the first release had saved and not read: a case without a reading."""
+        if next_step(report) is NextStep.READ:
+            return self._store.update(replace(report, readingResult=ReadingResult.UNAVAILABLE))
+        if self._store.get(Report, reportId=report_key(report.answerMessageKey or "")) is not None:
+            return self._store.update(replace(report, answerMeaning=AnswerMeaning.NEW_REPORT))
+        changes = {"readingResult": ReadingResult.UNAVAILABLE, "answerMeaning": AnswerMeaning.UNAVAILABLE}
+        return self._store.update(replace(report, **changes))
 
 
 def same_fault(first: str, second: str) -> str | None:

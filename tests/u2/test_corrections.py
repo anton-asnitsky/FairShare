@@ -7,6 +7,7 @@ import pytest
 
 from fairshare.conversation_router import Result
 from fairshare.model import (
+    CHOICES_OF_A_TEXT,
     ButtonAction,
     CaseEvent,
     Fault,
@@ -516,7 +517,7 @@ def test_br8_24_nfr2_another_account_cannot_press_a_new_button(world, value, sen
 
 def test_br8_24_every_new_button_was_tried():
     first = {"approve", "reject", "price", "cancelprice", "confirm", "change", "cancelsplit", "close"}
-    assert {value.split(":")[0] for value in NEW_BUTTONS} == set(ButtonAction) - first - {"open"}
+    assert {value.split(":")[0] for value in NEW_BUTTONS} == set(ButtonAction) - first - {"open"} - {*CHOICES_OF_A_TEXT}
 
 
 def test_br8_24_another_account_cannot_type_the_reason(world):

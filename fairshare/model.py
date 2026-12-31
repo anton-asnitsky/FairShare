@@ -16,6 +16,7 @@ SCHEMA_VERSION = 2  # 1 was piece 1; the data of the two is never mixed
 MAX_PRICE = 999_999_999  # agorot
 MAX_REASON = 500  # characters (BR8.16)
 MAX_BUTTONS = 12  # in one message (E5)
+MAX_ATTEMPTS = 3  # of an AI model for one text (BR12.11)
 
 
 class InvalidRecord(ValueError):
@@ -121,6 +122,14 @@ class UnclearReason(StrEnum):
     SUGGESTION_UNAVAILABLE = "suggestionUnavailable"
 
 
+class AiProblem(StrEnum):
+    """Why the provider refuses every call, as far as the committee head can do something about it (BR13.20)."""
+
+    CREDIT = "credit"
+    KEY = "key"
+    LIMIT = "limit"
+
+
 class SplitStatus(StrEnum):
     SHOWN = "shown"
     REPLACED = "replaced"
@@ -172,6 +181,45 @@ class Meaning(StrEnum):
     REASON = "reason"
     SHARES = "shares"
     OPEN_EMERGENCY = "openEmergency"
+    TEXT = "text"  # a new text; REPORT and PLACE_ANSWER stay readable, but are no longer written
+    CHOICE = "choice"  # Question or Fault was pressed
+
+
+class TextStatus(StrEnum):
+    """What became of a new text. It only moves forward."""
+
+    NEW = "new"
+    ASKED = "asked"
+    DECIDED = "decided"
+    DONE = "done"
+
+
+class TextRoute(StrEnum):
+    FAULT = "fault"
+    QUESTION = "question"
+    UNCLEAR = "unclear"  # neither a fault nor a question
+    UNREAD = "unread"  # no model
+    PLACE_ANSWER = "placeAnswer"
+
+
+class QuestionKind(StrEnum):
+    DOCUMENT = "document"
+    OWN_REPORTS = "ownReports"
+    POSSIBLE_SHARE = "possibleShare"
+    OTHER = "other"
+
+
+class LiftRepair(StrEnum):
+    ROUTINE = "routine"
+    OUTSIDE_CONTRACT = "outsideContract"
+    UNCLEAR = "unclear"
+    NONE = "none"
+
+
+class QuestionResult(StrEnum):
+    ANSWERED = "answered"
+    REFUSED = "refused"
+    OVER_LIMIT = "overLimit"
 
 
 class HandledStatus(StrEnum):
@@ -204,6 +252,8 @@ class ButtonAction(StrEnum):
     CANCEL_DRAFT = "canceldraft"
     CHANGE_SHARES = "shares"
     OPEN = "open"  # its target is an emergency, not a case
+    QUESTION = "question"  # these two are for residents; their target is a text
+    FAULT = "fault"
 
 
 class MessageKind(StrEnum):
@@ -233,6 +283,11 @@ class MessageKind(StrEnum):
     DRAFT_CANCELLED = "draftCancelled"
     REPORT_JOINED = "reportJoined"
     CASE_JOINED = "caseJoined"
+    CHOOSE_KIND = "chooseKind"
+    ANSWER = "answer"
+    QUESTION_REFUSED = "questionRefused"
+    QUESTION_LIMIT = "questionLimit"
+    AI_PROBLEM = "aiProblem"
 
 
 class Audience(StrEnum):
@@ -252,6 +307,11 @@ class CodeStatus(StrEnum):
     USED = "used"
     CANCELLED = "cancelled"
     BLOCKED = "blocked"
+
+
+# The buttons of a resident on an unsure text (BR12.5), and the messages about texts and questions.
+CHOICES_OF_A_TEXT = (ButtonAction.QUESTION, ButtonAction.FAULT)
+ABOUT_A_TEXT = (MessageKind.CHOOSE_KIND, MessageKind.ANSWER, MessageKind.QUESTION_REFUSED, MessageKind.QUESTION_LIMIT)
 
 
 # --- Columns -------------------------------------------------------------------------------------
@@ -529,11 +589,68 @@ class HandledMessage(Record):
         self.need_with("reportId", self.meaning in (Meaning.REPORT, Meaning.PLACE_ANSWER))
         about_a_case = (Meaning.PRICE, Meaning.BUTTON, Meaning.REASON, Meaning.SHARES)
         self.need_with("caseId", self.meaning in about_a_case)
-        self.need_with("action", self.meaning == Meaning.BUTTON)
+        self.need_with("action", self.meaning in (Meaning.BUTTON, Meaning.CHOICE))
+        if self.action is not None:
+            self.need((self.action in CHOICES_OF_A_TEXT) == (self.meaning == Meaning.CHOICE), "action does not fit")
         with_target = self.meaning == Meaning.BUTTON and self.action != ButtonAction.CLOSE
-        self.need_with("targetNumber", with_target)
+        self.need_with("targetNumber", with_target or self.meaning == Meaning.CHOICE)
         self.need_with("result", self.status == HandledStatus.FINISHED)
         self.need_with("handledAt", self.status == HandledStatus.FINISHED)
+
+
+@entity(PRIVATE, key=("messageKey",))
+class IncomingText(Record):
+    """A new text, saved before any AI model sees it (BR12.2). It is empty once it is done (BR12.12)."""
+
+    messageKey: str = a_text()
+    residentId: str = a_text()
+    telegramAccount: str = a_text()
+    text: str | None = a_long_text(optional=True)
+    awaitedReportId: str | None = a_text(optional=True)
+    status: str = a_choice(TextStatus, default=TextStatus.NEW)
+    route: str | None = a_choice(TextRoute, optional=True)
+    questionKind: str | None = a_choice(QuestionKind, optional=True)
+    place: str = a_choice(Place, default=Place.UNKNOWN)
+    placeApartment: int | None = a_number(optional=True, min=1, max=10)
+    fault: str = a_choice(Fault, default=Fault.UNKNOWN)
+    urgency: str | None = a_choice(Urgency, optional=True)
+    liftRepair: str | None = a_choice(LiftRepair, optional=True)
+    priceWords: str | None = a_text(optional=True)
+    pressKey: str | None = a_text(optional=True)
+    sortAttempts: int = a_number(default=0, min=0, max=MAX_ATTEMPTS)
+    answerAttempts: int = a_number(default=0, min=0, max=MAX_ATTEMPTS)
+    receivedAt: datetime = a_moment()
+    expiresAt: datetime | None = a_moment(optional=True)
+
+    def check(self) -> None:
+        done, decided = self.status == TextStatus.DONE, self.status in (TextStatus.DECIDED, TextStatus.DONE)
+        self.need_with("text", not done)
+        self.need(not done or self.priceWords is None, "priceWords of a text that is done")
+        self.need_with("route", decided)
+        self.need(self.route != TextRoute.QUESTION or self.questionKind is not None, "questionKind is missing")
+        self.need(decided or self.pressKey is None, "pressKey before the text was decided")
+        self.need(self.status != TextStatus.ASKED or self.expiresAt is not None, "expiresAt is missing")
+        # "In an apartment" without its number is a place too, for a possible share.
+        inside = self.place == Place.INSIDE_APARTMENT
+        self.need(self.placeApartment is None or inside, "placeApartment without its place")
+
+    def moved(self, status: TextStatus, **changes: Any) -> IncomingText:
+        """The text one step further. A step never goes back; it is emptied with the last one."""
+        steps = list(TextStatus)
+        self.need(steps.index(status) > steps.index(TextStatus(self.status)), "status cannot go back")
+        emptied = {"text": None, "priceWords": None} if status is TextStatus.DONE else {}
+        return dataclasses.replace(self, status=status, **changes, **emptied)
+
+
+@entity(PRIVATE, key=("messageKey",))
+class Question(Record):
+    """That a resident asked something. It counts for the limits, and holds no text (BR13.2)."""
+
+    messageKey: str = a_text()
+    residentId: str = a_text()
+    kind: str = a_choice(QuestionKind)
+    result: str | None = a_choice(QuestionResult, optional=True)  # empty while the answer is being prepared
+    askedAt: datetime = a_moment()
 
 
 # --- Cases and money (CaseManager) ---------------------------------------------------------------
@@ -743,6 +860,9 @@ class OutgoingMessage(Record):
                 fits = len(button) == 2 and all(isinstance(part, str) for part in button)
                 self.need(fits and len(button[1].encode()) <= 64, "buttons has a wrong entry")
         self.need(sum(len(row) for row in self.buttons) <= MAX_BUTTONS, "too many buttons")
+        for_resident = self.audience == Audience.RESIDENT
+        self.need(not (for_resident and self.buttons) or self.kind == MessageKind.CHOOSE_KIND, "buttons for a resident")
+        self.need(self.kind not in ABOUT_A_TEXT or self.caseId is None, "a question has no case")
 
 
 # --- Which copy owns the data (added by the code plan, BR11.9) -----------------------------------
@@ -757,8 +877,10 @@ class ServiceInfo(Record):
 
 ENTITIES: tuple[type[Record], ...] = (
     Apartment, Document, Clause, Rule, Resident, TelegramLink, SignInCode, AwaitedInput, HandledMessage,
-    Report, Emergency, Case, Proposal, Draft, Split, Charge, CaseEvent, OutgoingMessage,
+    IncomingText, Question, Report, Emergency, Case, Proposal, Draft, Split, Charge, CaseEvent, OutgoingMessage,
 )  # fmt: skip
+# Tables that are newer than some backups. They start empty when they are missing there (BR16.3).
+MAY_BE_MISSING = (IncomingText, Question)
 
 
 @cache

@@ -83,6 +83,21 @@
         "2": "The garden will be watered in the evening only.",
         "3": "It was proposed that the cost of repairing burst garden pipes is shared by all apartments. The vote was moved to the next meeting."
       }
+    },
+    {
+      "documentId": "house",
+      "version": 1,
+      "title": "House rules",
+      "validUntil": null,
+      "isLatest": true,
+      "clauses": {
+        "1": "The cost of repairing the lights in the garden is shared by all apartments according to their floor area.",
+        "2": "The cost of repairing cracks in the stairwell walls is shared by all apartments according to their floor area.",
+        "3": "The front door of an apartment belongs to that apartment. Its owner pays for repairing it.",
+        "4": "The owner of an apartment pays for removing pests inside that apartment.",
+        "5": "The gardening contract covers clearing a blocked drain in the garden, at no extra cost to the apartments."
+      }
     }
-  ]
+  ],
+  "onlyProposed": ["minutes-2:1:3"]
 }
